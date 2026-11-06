@@ -1,0 +1,56 @@
+{
+  "doc_id": "care-symbols",
+  "title": "Symboles d'entretien des étiquettes textiles",
+  "language": "fr",
+  "collected_at": "2026-11-06",
+  "description": "Symboles d'entretien des étiquettes textiles (système international, norme ISO 3758). Cinq familles : lavage (bassine), blanchiment (triangle), séchage (carré), repassage (fer) et entretien professionnel (cercle). Une croix sur un symbole signifie que l'opération est interdite. Sous un symbole, un trait signifie un traitement modéré (délicat) et deux traits un traitement très modéré (très délicat).",
+  "categories": {
+    "washing": "Lavage",
+    "bleaching": "Blanchiment",
+    "tumble_drying": "Séchage en tambour (sèche-linge)",
+    "natural_drying": "Séchage naturel",
+    "ironing": "Repassage",
+    "professional_care": "Entretien professionnel (pressing)"
+  },
+  "symbols": [
+    {"code": "wash_95", "category": "washing", "name": "Bassine 95", "meaning": "Lavage en machine, programme normal, 95 °C maximum. Réservé au linge blanc très résistant (coton, lin).", "max_temp_c": 95, "prohibitions": []},
+    {"code": "wash_70", "category": "washing", "name": "Bassine 70", "meaning": "Lavage en machine, programme normal, 70 °C maximum.", "max_temp_c": 70, "prohibitions": []},
+    {"code": "wash_60", "category": "washing", "name": "Bassine 60", "meaning": "Lavage en machine, programme normal, 60 °C maximum.", "max_temp_c": 60, "prohibitions": []},
+    {"code": "wash_60_gentle", "category": "washing", "name": "Bassine 60 avec un trait", "meaning": "Lavage en machine, programme délicat (synthétiques), 60 °C maximum, essorage réduit.", "max_temp_c": 60, "prohibitions": []},
+    {"code": "wash_50", "category": "washing", "name": "Bassine 50", "meaning": "Lavage en machine, programme normal, 50 °C maximum.", "max_temp_c": 50, "prohibitions": []},
+    {"code": "wash_50_gentle", "category": "washing", "name": "Bassine 50 avec un trait", "meaning": "Lavage en machine, programme délicat, 50 °C maximum, essorage réduit.", "max_temp_c": 50, "prohibitions": []},
+    {"code": "wash_40", "category": "washing", "name": "Bassine 40", "meaning": "Lavage en machine, programme normal, 40 °C maximum.", "max_temp_c": 40, "prohibitions": []},
+    {"code": "wash_40_gentle", "category": "washing", "name": "Bassine 40 avec un trait", "meaning": "Lavage en machine, programme délicat, 40 °C maximum, essorage réduit.", "max_temp_c": 40, "prohibitions": []},
+    {"code": "wash_40_very_gentle", "category": "washing", "name": "Bassine 40 avec deux traits", "meaning": "Lavage en machine, programme très délicat (laine), 40 °C maximum, brassage et essorage minimaux.", "max_temp_c": 40, "prohibitions": []},
+    {"code": "wash_30", "category": "washing", "name": "Bassine 30", "meaning": "Lavage en machine, programme normal, 30 °C maximum.", "max_temp_c": 30, "prohibitions": []},
+    {"code": "wash_30_gentle", "category": "washing", "name": "Bassine 30 avec un trait", "meaning": "Lavage en machine, programme délicat, 30 °C maximum, essorage réduit.", "max_temp_c": 30, "prohibitions": []},
+    {"code": "wash_30_very_gentle", "category": "washing", "name": "Bassine 30 avec deux traits", "meaning": "Lavage en machine, programme très délicat (laine, soie), 30 °C maximum, brassage et essorage minimaux.", "max_temp_c": 30, "prohibitions": []},
+    {"code": "wash_hand", "category": "washing", "name": "Bassine avec une main", "meaning": "Lavage à la main uniquement, 40 °C maximum. Ne pas frotter ni tordre.", "max_temp_c": 40, "prohibitions": ["machine_wash"]},
+    {"code": "wash_no", "category": "washing", "name": "Bassine barrée", "meaning": "Ne pas laver à l'eau, ni en machine ni à la main. En général, nettoyage professionnel à sec uniquement.", "max_temp_c": null, "prohibitions": ["machine_wash", "hand_wash"]},
+
+    {"code": "bleach_any", "category": "bleaching", "name": "Triangle vide", "meaning": "Tout agent de blanchiment autorisé, y compris l'eau de Javel (chlore).", "max_temp_c": null, "prohibitions": []},
+    {"code": "bleach_non_chlorine", "category": "bleaching", "name": "Triangle avec deux traits obliques", "meaning": "Blanchiment uniquement avec un agent oxygéné (sans chlore). Eau de Javel interdite.", "max_temp_c": null, "prohibitions": ["chlorine_bleach"]},
+    {"code": "bleach_no", "category": "bleaching", "name": "Triangle barré", "meaning": "Aucun agent de blanchiment : ni eau de Javel, ni détachant oxygéné.", "max_temp_c": null, "prohibitions": ["chlorine_bleach", "oxygen_bleach"]},
+
+    {"code": "tumble_dry_normal", "category": "tumble_drying", "name": "Carré avec cercle et deux points", "meaning": "Séchage en sèche-linge autorisé, température normale (air de sortie 80 °C maximum).", "max_temp_c": 80, "prohibitions": []},
+    {"code": "tumble_dry_low", "category": "tumble_drying", "name": "Carré avec cercle et un point", "meaning": "Séchage en sèche-linge autorisé à basse température uniquement (air de sortie 60 °C maximum).", "max_temp_c": 60, "prohibitions": []},
+    {"code": "tumble_dry_no", "category": "tumble_drying", "name": "Carré avec cercle barré", "meaning": "Sèche-linge interdit.", "max_temp_c": null, "prohibitions": ["tumble_dry"]},
+
+    {"code": "dry_line", "category": "natural_drying", "name": "Carré avec un trait courbe en haut", "meaning": "Séchage sur fil (étendoir) après essorage.", "max_temp_c": null, "prohibitions": []},
+    {"code": "dry_drip", "category": "natural_drying", "name": "Carré avec trois traits verticaux", "meaning": "Séchage sur fil sans essorage, en laissant égoutter.", "max_temp_c": null, "prohibitions": ["spin"]},
+    {"code": "dry_flat", "category": "natural_drying", "name": "Carré avec un trait horizontal", "meaning": "Séchage à plat, pour éviter que le vêtement ne se déforme (lainages).", "max_temp_c": null, "prohibitions": []},
+    {"code": "dry_shade", "category": "natural_drying", "name": "Carré avec deux traits obliques dans le coin", "meaning": "Séchage à l'ombre, à l'abri du soleil direct. Se combine avec les autres symboles de séchage naturel.", "max_temp_c": null, "prohibitions": ["direct_sun"]},
+
+    {"code": "iron_high", "category": "ironing", "name": "Fer avec trois points", "meaning": "Repassage à haute température, 200 °C maximum (coton, lin).", "max_temp_c": 200, "prohibitions": []},
+    {"code": "iron_medium", "category": "ironing", "name": "Fer avec deux points", "meaning": "Repassage à température moyenne, 150 °C maximum (laine, polyester, viscose).", "max_temp_c": 150, "prohibitions": []},
+    {"code": "iron_low", "category": "ironing", "name": "Fer avec un point", "meaning": "Repassage à basse température, 110 °C maximum (soie, nylon, acrylique). La vapeur peut causer des dommages irréversibles.", "max_temp_c": 110, "prohibitions": ["steam"]},
+    {"code": "iron_no", "category": "ironing", "name": "Fer barré", "meaning": "Repassage interdit, y compris à la vapeur.", "max_temp_c": null, "prohibitions": ["iron", "steam"]},
+
+    {"code": "dryclean_p", "category": "professional_care", "name": "Cercle avec la lettre P", "meaning": "Nettoyage à sec professionnel avec perchloroéthylène ou solvants hydrocarbures.", "max_temp_c": null, "prohibitions": []},
+    {"code": "dryclean_p_gentle", "category": "professional_care", "name": "Cercle avec la lettre P et un trait", "meaning": "Nettoyage à sec professionnel avec perchloroéthylène ou hydrocarbures, procédé modéré.", "max_temp_c": null, "prohibitions": []},
+    {"code": "dryclean_f", "category": "professional_care", "name": "Cercle avec la lettre F", "meaning": "Nettoyage à sec professionnel uniquement avec des solvants hydrocarbures (procédé plus doux).", "max_temp_c": null, "prohibitions": ["perchloroethylene"]},
+    {"code": "wetclean_w", "category": "professional_care", "name": "Cercle avec la lettre W", "meaning": "Nettoyage professionnel à l'eau (aquanettoyage) autorisé.", "max_temp_c": null, "prohibitions": []},
+    {"code": "dryclean_no", "category": "professional_care", "name": "Cercle barré", "meaning": "Nettoyage à sec professionnel interdit.", "max_temp_c": null, "prohibitions": ["dry_clean"]},
+    {"code": "wetclean_no", "category": "professional_care", "name": "Cercle avec la lettre W barré", "meaning": "Nettoyage professionnel à l'eau interdit.", "max_temp_c": null, "prohibitions": ["wet_clean"]}
+  ]
+}

@@ -16,34 +16,36 @@
 - [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 2 – Données
-- [ ] Gabarit de fiche matière (sections : Caractéristiques, Lavage, Séchage, Repassage, Stockage, Erreurs fréquentes, Réparations courantes)
-- [ ] Rédiger les 13 fiches dans `data/materials/` : laine, mérinos, cachemire, soie, coton, lin, denim, cuir, daim, polyester, viscose, nylon, élasthanne
-- [ ] `data/care_symbols.json` (code, catégorie, signification, température max, interdictions)
-- [ ] `data/providers_seed.sql` : prestataires fictifs (nom, type de service, ville, prix indicatif, délai, matières acceptées)
+- [x] Gabarit de fiche matière (sections : Caractéristiques, Lavage, Séchage, Repassage, Stockage, Erreurs fréquentes, Réparations courantes)
+- [x] Rédiger les 13 fiches dans `data/materials/` : laine, mérinos, cachemire, soie, coton, lin, denim, cuir, daim, polyester, viscose, nylon, élasthanne
+- [x] `data/care_symbols.json` (code, catégorie, signification, température max, interdictions)
+- [x] `data/providers_seed.sql` : prestataires fictifs (nom, type de service, ville, prix indicatif, délai, matières acceptées)
 - [ ] Collecte de guides publics de marques (vérifier robots.txt + CGU, stocker URL + date de collecte, sauter si interdit)
-- [ ] Ingestion : loaders markdown / HTML / JSON + nettoyage
-- [ ] Chunking par section (titres), découpe secondaire > ~500 tokens avec chevauchement ~50
-- [ ] Métadonnées obligatoires : `doc_id`, `source_url`/`source_file`, `title`, `section`, `material[]`, `garment_type[]`, `brand`, `language`, `collected_at`
-- [ ] Export chunks en JSONL dans `data/processed/`
-- [ ] Point d'entrée `python -m caremind.ingestion.run`
-- [ ] Tests : chunking, extraction de métadonnées
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] Ingestion : loaders markdown / JSON + nettoyage
+- [x] Chunking par section (titres), découpe secondaire > ~500 tokens avec chevauchement ~50
+- [x] Métadonnées obligatoires : `doc_id`, `source_url`/`source_file`, `title`, `section`, `material[]`, `garment_type[]`, `brand`, `language`, `collected_at`
+- [x] Export chunks en JSONL dans `data/processed/`
+- [x] Point d'entrée `python -m caremind.ingestion.run`
+- [x] Tests : chunking, extraction de métadonnées
+- [x] ✅ Tests verts, ruff/mypy propres, commit
+- [ ] (reporté) Loader HTML pour les guides de marques
 
 ## Phase 3 – RAG v1 de bout en bout
-- [ ] Abstraction `Embedder` + implémentation `intfloat/multilingual-e5-base` (préfixes `query:` / `passage:`)
-- [ ] Indexation : calcul embeddings + écriture pgvector
-- [ ] Retrieval dense (cosine)
-- [ ] Interface `LLMClient` + implémentations gratuites : Ollama (`qwen2.5:7b`, défaut) et Groq free tier
-- [ ] Prompts versionnés dans `src/caremind/generation/prompts/`
-- [ ] Génération : réponse uniquement depuis le contexte, citations `[n]`, liste des sources, refus si contexte insuffisant, langue de la question
-- [ ] API FastAPI : `GET /health`, `POST /ask`, `POST /ingest` (logique hors des routes)
-- [ ] Tests : retrieval, formatage citations, API (LLM mocké)
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] Abstraction `Embedder` + implémentation `bge-m3` via Ollama (local, dim 1024)
+- [x] Indexation : calcul embeddings + écriture pgvector
+- [x] Retrieval dense (cosine)
+- [x] Interface `LLMClient` + implémentations gratuites : Ollama (`qwen2.5:7b`, défaut) et Groq free tier
+- [x] Prompts versionnés dans `src/caremind/generation/prompts/`
+- [x] Génération : réponse uniquement depuis le contexte, citations `[n]`, liste des sources, refus si contexte insuffisant, langue de la question
+- [x] API FastAPI : `GET /health`, `POST /ask`, `POST /ingest` (logique hors des routes)
+- [x] Tests : retrieval, formatage citations, API (LLM mocké)
+- [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 4 – Retrieval avancé
 - [ ] Recherche lexicale (`tsvector`, config FR/EN)
 - [ ] Fusion Reciprocal Rank Fusion (dense + lexical)
-- [ ] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5
+- [ ] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5 (⚠ dépendance lourde : sentence-transformers/torch → demander)
+- [ ] Seuil de score minimal (hors sujet ≈ 0.23 en dense vs ≈ 0.6 pertinent)
 - [ ] Extraction de filtres depuis la question (matière, type de vêtement, marque)
 - [ ] Filtrage par métadonnées dans les requêtes SQL
 - [ ] Flags de config pour activer/désactiver chaque étape (variantes d'éval)

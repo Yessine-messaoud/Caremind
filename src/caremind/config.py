@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables / `.env`."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, model_validator
@@ -15,15 +16,27 @@ class Settings(BaseSettings):
     # Database
     database_url: str = "postgresql://caremind:caremind@localhost:5432/caremind"
 
+    # Data
+    data_dir: Path = Path("data")
+    chunk_max_tokens: int = Field(default=500, gt=0)
+    chunk_overlap_tokens: int = Field(default=50, ge=0)
+
     # LLM (free providers only)
     llm_provider: LLMProvider = "ollama"
     llm_model: str = "qwen2.5:7b"
+    llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    llm_max_tokens: int = Field(default=1024, gt=0)
+    llm_num_ctx: int = Field(default=8192, gt=0)
+    llm_timeout_s: float = Field(default=300.0, gt=0)
     ollama_base_url: str = "http://localhost:11434"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr | None = None
+    prompt_version: str = "v1"
 
-    # Embeddings / reranking
-    embedding_model: str = "intfloat/multilingual-e5-base"
-    embedding_dim: int = Field(default=768, gt=0)
+    # Embeddings (local via Ollama) / reranking
+    embedding_model: str = "bge-m3"
+    embedding_dim: int = Field(default=1024, gt=0)
+    embedding_batch_size: int = Field(default=16, gt=0)
     reranker_model: str = "BAAI/bge-reranker-base"
 
     # Retrieval pipeline toggles
@@ -38,6 +51,8 @@ class Settings(BaseSettings):
     def _check_consistency(self) -> "Settings":
         if self.top_k > self.candidate_k:
             raise ValueError("top_k must be <= candidate_k")
+        if self.chunk_overlap_tokens >= self.chunk_max_tokens:
+            raise ValueError("chunk_overlap_tokens must be < chunk_max_tokens")
         if self.llm_provider == "groq" and not self.groq_api_key:
             raise ValueError("GROQ_API_KEY is required when LLM_PROVIDER=groq")
         return self

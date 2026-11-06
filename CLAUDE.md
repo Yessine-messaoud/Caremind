@@ -11,7 +11,7 @@ Objectif qualité : un projet propre, testé, **évalué avec des métriques chi
 - **Langage** : Python 3.11+, typage strict (type hints partout), `ruff` + `mypy`
 - **API** : FastAPI + Pydantic v2
 - **Base de données** : PostgreSQL 16 + extension **pgvector**, lancé via `docker compose`
-- **Embeddings** : modèle multilingue (FR/EN), par défaut `intfloat/multilingual-e5-base` via sentence-transformers (abstraction pour pouvoir changer de fournisseur)
+- **Embeddings** : modèle multilingue (FR/EN), par défaut `bge-m3` en local via Ollama (dim 1024, sans torch) ; `intfloat/multilingual-e5-base` via sentence-transformers possible plus tard (abstraction `Embedder` pour changer de fournisseur)
 - **Recherche lexicale** : full-text search PostgreSQL (`tsvector`) pour le BM25-like
 - **Reranker** : cross-encoder `BAAI/bge-reranker-base`
 - **LLM** : **uniquement des sources gratuites** (aucune API payante). Par défaut Ollama en local (`qwen2.5:7b`, supporte le tool calling, GPU 6 Go), option Groq free tier (clé dans `.env`), derrière une interface `LLMClient` pour pouvoir brancher d'autres fournisseurs gratuits (Gemini / Mistral free tier)

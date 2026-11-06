@@ -1,0 +1,115 @@
+"""Grounded answer generation with numbered citations."""
+
+import re
+from collections.abc import Sequence
+
+from pydantic import BaseModel
+
+from caremind.generation.llm import ChatMessage, LLMClient, LLMResponse
+from caremind.generation.prompts import load_prompt
+from caremind.retrieval.models import RetrievedChunk
+from caremind.text import Language, detect_language
+
+LANGUAGE_NAMES: dict[Language, str] = {"fr": "French", "en": "English"}
+SOURCES_HEADER: dict[Language, str] = {"fr": "Sources :", "en": "Sources:"}
+NO_CONTEXT_ANSWER: dict[Language, str] = {
+    "fr": "Je n'ai trouvé aucune source pertinente dans ma base pour répondre à cette question.",
+    "en": "I could not find any relevant source in my knowledge base to answer this question.",
+}
+
+_CITATION_RE = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
+_MODEL_SOURCES_RE = re.compile(
+    r"\n+\s*(?:\*\*)?(?:#+\s*)?(?:sources?|références?|references?)(?:\*\*)?\s*:?\s*(?:\*\*)?\s*\n"
+    r"(?:\s*(?:[-*]|\[\d+\]|\d+[.)]).*(?:\n|$))+\s*\Z",
+    re.IGNORECASE,
+)
+
+
+class Citation(BaseModel):
+    number: int
+    chunk_id: str
+    doc_id: str
+    title: str
+    section: str
+    source: str
+
+
+class GeneratedAnswer(BaseModel):
+    answer: str
+    citations: list[Citation]
+    language: Language
+    llm: LLMResponse | None = None
+
+
+def format_context(chunks: Sequence[RetrievedChunk]) -> str:
+    return "\n\n".join(
+        f"[{i}] {c.title} — {c.section}\n{c.content}" for i, c in enumerate(chunks, start=1)
+    )
+
+
+def cited_numbers(text: str, n_sources: int) -> list[int]:
+    """Valid source numbers cited in `text`, in order of first appearance."""
+    numbers: list[int] = []
+    for match in _CITATION_RE.finditer(text):
+        for raw in re.split(r"[,;]", match.group(1)):
+            n = int(raw)
+            if 1 <= n <= n_sources and n not in numbers:
+                numbers.append(n)
+    return numbers
+
+
+def clean_answer(text: str, n_sources: int) -> str:
+    """Drop a sources list written by the model and citations to unknown sources."""
+    text = _MODEL_SOURCES_RE.sub("", text.strip())
+
+    def keep_valid(match: re.Match[str]) -> str:
+        valid = [n for n in re.split(r"\s*[,;]\s*", match.group(1)) if 1 <= int(n) <= n_sources]
+        return "".join(f"[{n}]" for n in valid)
+
+    return _CITATION_RE.sub(keep_valid, text).strip()
+
+
+def format_sources(citations: Sequence[Citation], language: Language) -> str:
+    lines = [SOURCES_HEADER[language]]
+    lines += [f"[{c.number}] {c.title} — {c.section} ({c.source})" for c in citations]
+    return "\n".join(lines)
+
+
+def generate_answer(
+    question: str,
+    chunks: Sequence[RetrievedChunk],
+    llm: LLMClient,
+    *,
+    prompt_version: str = "v1",
+    temperature: float = 0.0,
+    max_tokens: int = 1024,
+) -> GeneratedAnswer:
+    language = detect_language(question)
+    if not chunks:
+        return GeneratedAnswer(answer=NO_CONTEXT_ANSWER[language], citations=[], language=language)
+
+    language_name = LANGUAGE_NAMES[language]
+    system = load_prompt("answer", prompt_version, "system").format(language=language_name)
+    user = load_prompt("answer", prompt_version, "user").format(
+        context=format_context(chunks), question=question.strip(), language=language_name
+    )
+    response = llm.chat(
+        [ChatMessage(role="system", content=system), ChatMessage(role="user", content=user)],
+        temperature=temperature,
+        max_tokens=max_tokens,
+    )
+
+    body = clean_answer(response.text, len(chunks))
+    citations = [
+        Citation(
+            number=n,
+            chunk_id=chunks[n - 1].chunk_id,
+            doc_id=chunks[n - 1].doc_id,
+            title=chunks[n - 1].title,
+            section=chunks[n - 1].section,
+            source=chunks[n - 1].source,
+        )
+        for n in sorted(cited_numbers(body, len(chunks)))
+    ]
+    answer = f"{body}\n\n{format_sources(citations, language)}" if citations else body
+    return GeneratedAnswer(answer=answer, citations=citations, language=language, llm=response)
