@@ -1,0 +1,89 @@
+# CareMind – TODO
+
+> Chaque phase se termine par : tests verts, `ruff` + `mypy` propres, commit avec message clair (en anglais).
+
+## Phase 1 – Fondations
+- [x] `git init` + `.gitignore` (Python, `.env`, `data/processed/`, caches modèles)
+- [x] `pyproject.toml` (Python 3.11+, deps de base, extras `[dev]` : pytest, ruff, mypy)
+- [x] Config `ruff` + `mypy` strict dans `pyproject.toml`
+- [x] Arborescence `src/caremind/` (config, ingestion, indexing, retrieval, generation, agent, vision, api, db) + `eval/`, `app/`, `tests/`, `data/`
+- [x] `docker-compose.yml` : PostgreSQL 16 + pgvector
+- [x] `.env.example` (`LLM_PROVIDER`, `GROQ_API_KEY`, `DATABASE_URL`, modèles, flags retrieval)
+- [x] `config.py` avec pydantic-settings
+- [x] Schéma DB : tables `documents`, `chunks` (embedding `vector`, `tsvector`, métadonnées), `providers` + index (HNSW/IVFFlat, GIN)
+- [x] Migrations / script d'init SQL
+- [x] Premier test pytest qui tourne (config + connexion DB)
+- [x] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 2 – Données
+- [ ] Gabarit de fiche matière (sections : Caractéristiques, Lavage, Séchage, Repassage, Stockage, Erreurs fréquentes, Réparations courantes)
+- [ ] Rédiger les 13 fiches dans `data/materials/` : laine, mérinos, cachemire, soie, coton, lin, denim, cuir, daim, polyester, viscose, nylon, élasthanne
+- [ ] `data/care_symbols.json` (code, catégorie, signification, température max, interdictions)
+- [ ] `data/providers_seed.sql` : prestataires fictifs (nom, type de service, ville, prix indicatif, délai, matières acceptées)
+- [ ] Collecte de guides publics de marques (vérifier robots.txt + CGU, stocker URL + date de collecte, sauter si interdit)
+- [ ] Ingestion : loaders markdown / HTML / JSON + nettoyage
+- [ ] Chunking par section (titres), découpe secondaire > ~500 tokens avec chevauchement ~50
+- [ ] Métadonnées obligatoires : `doc_id`, `source_url`/`source_file`, `title`, `section`, `material[]`, `garment_type[]`, `brand`, `language`, `collected_at`
+- [ ] Export chunks en JSONL dans `data/processed/`
+- [ ] Point d'entrée `python -m caremind.ingestion.run`
+- [ ] Tests : chunking, extraction de métadonnées
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 3 – RAG v1 de bout en bout
+- [ ] Abstraction `Embedder` + implémentation `intfloat/multilingual-e5-base` (préfixes `query:` / `passage:`)
+- [ ] Indexation : calcul embeddings + écriture pgvector
+- [ ] Retrieval dense (cosine)
+- [ ] Interface `LLMClient` + implémentations gratuites : Ollama (`qwen2.5:7b`, défaut) et Groq free tier
+- [ ] Prompts versionnés dans `src/caremind/generation/prompts/`
+- [ ] Génération : réponse uniquement depuis le contexte, citations `[n]`, liste des sources, refus si contexte insuffisant, langue de la question
+- [ ] API FastAPI : `GET /health`, `POST /ask`, `POST /ingest` (logique hors des routes)
+- [ ] Tests : retrieval, formatage citations, API (LLM mocké)
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 4 – Retrieval avancé
+- [ ] Recherche lexicale (`tsvector`, config FR/EN)
+- [ ] Fusion Reciprocal Rank Fusion (dense + lexical)
+- [ ] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5
+- [ ] Extraction de filtres depuis la question (matière, type de vêtement, marque)
+- [ ] Filtrage par métadonnées dans les requêtes SQL
+- [ ] Flags de config pour activer/désactiver chaque étape (variantes d'éval)
+- [ ] Tests : RRF (fonction pure), extraction de filtres, pipeline par variante
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 5 – Agent
+- [ ] Outil `rag_search(query, filters)`
+- [ ] Outil `find_provider(service_type, city, material)` (requête PostgreSQL)
+- [ ] Routeur (tool calling du LLM gratuit) : entretien / dommage-réparation / étiquette / hors sujet
+- [ ] Refus poli + rappel du périmètre pour le hors sujet
+- [ ] Traces : outil, arguments, latence, tokens par étape → champ `trace` de `/ask`
+- [ ] `/ask` renvoie `{answer, citations[], providers[], trace}` et accepte `city`
+- [ ] Tests : routage, outils, traces
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 6 – Évaluation (priorité haute)
+- [ ] `eval/questions.jsonl` : 60–100 questions annotées (entretien, dommages, étiquettes, hors sujet, pièges sans réponse) avec réponse attendue, sources, route attendue
+- [ ] `eval/run_eval.py --variant ...`
+- [ ] Métriques RAGAS : faithfulness, answer relevancy, context precision, context recall
+- [ ] Métriques maison : taux de refus correct, précision du routeur, latence p50/p95, coût moyen par requête (0 € en gratuit → reporter tokens/requête)
+- [ ] Variantes : `dense` → `hybrid` → `hybrid_rerank` → `hybrid_rerank_filters`
+- [ ] Export tableaux markdown dans `eval/results/`
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 7 – Vision
+- [ ] `read_label(image)` : extraction composition + symboles (modèle vision gratuit : Ollama `qwen2.5vl` / `llava` ou Groq)
+- [ ] Mapping symboles extraits → `care_symbols.json`
+- [ ] Conversion en filtres → `rag_search`
+- [ ] Support `image` dans `POST /ask` + route étiquette dans l'agent
+- [ ] Questions d'éval avec photos d'étiquettes
+- [ ] Tests (LLM mocké)
+- [ ] ✅ Tests verts, ruff/mypy propres, commit
+
+## Phase 8 – Démo & doc
+- [ ] `app/streamlit_app.py` : question, ville, upload photo, réponse + sources + prestataires + trace
+- [ ] README (EN) : présentation, architecture + schéma, installation, commandes, résultats d'éval, limites, pistes d'amélioration, résumé FR
+- [ ] Captures / GIF de démo
+- [ ] ✅ Tests verts, ruff/mypy propres, commit final
+
+## Points à valider avant d'ajouter
+- [ ] Dépendances lourdes (sentence-transformers / torch, RAGAS, Streamlit) → demander avant installation
+- [x] Outil de migrations → SQL brut idempotent (`caremind.db.init`)

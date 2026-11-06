@@ -1,0 +1,20 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: caremind-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-caremind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-caremind}
+      POSTGRES_DB: ${POSTGRES_DB:-caremind}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-caremind} -d ${POSTGRES_DB:-caremind}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
