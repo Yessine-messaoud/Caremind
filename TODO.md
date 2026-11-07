@@ -45,7 +45,7 @@
 - [ ] Recherche lexicale (`tsvector`, config FR/EN)
 - [ ] Fusion Reciprocal Rank Fusion (dense + lexical)
 - [ ] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5 (⚠ dépendance lourde : sentence-transformers/torch → demander)
-- [ ] Seuil de score minimal (hors sujet ≈ 0.23 en dense vs ≈ 0.6 pertinent)
+- [x] Seuil de score minimal `MIN_SCORE=0.40` (hors sujet ≈ 0.24 vs ≈ 0.6 pertinent) → refus sans appel LLM
 - [ ] Extraction de filtres depuis la question (matière, type de vêtement, marque)
 - [ ] Filtrage par métadonnées dans les requêtes SQL
 - [ ] Flags de config pour activer/désactiver chaque étape (variantes d'éval)

@@ -36,30 +36,32 @@ class OllamaClient:
         self,
         model: str,
         base_url: str = "http://localhost:11434",
-        num_ctx: int = 8192,
+        num_ctx: int = 4096,
         timeout_s: float = 300.0,
+        keep_alive: str | None = None,
         http: httpx.Client | None = None,
     ) -> None:
         self.model = model
         self.num_ctx = num_ctx
+        self.keep_alive = keep_alive
         self._http = http or httpx.Client(base_url=base_url, timeout=timeout_s)
 
     def chat(
         self, messages: Sequence[ChatMessage], *, temperature: float = 0.0, max_tokens: int = 1024
     ) -> LLMResponse:
-        response = self._http.post(
-            "/api/chat",
-            json={
-                "model": self.model,
-                "messages": _payload_messages(messages),
-                "stream": False,
-                "options": {
-                    "temperature": temperature,
-                    "num_predict": max_tokens,
-                    "num_ctx": self.num_ctx,
-                },
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": _payload_messages(messages),
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+                "num_ctx": self.num_ctx,
             },
-        )
+        }
+        if self.keep_alive is not None:
+            payload["keep_alive"] = self.keep_alive
+        response = self._http.post("/api/chat", json=payload)
         response.raise_for_status()
         data = response.json()
         return LLMResponse(
@@ -124,4 +126,5 @@ def get_llm_client(settings: Settings) -> LLMClient:
         base_url=settings.ollama_base_url,
         num_ctx=settings.llm_num_ctx,
         timeout_s=settings.llm_timeout_s,
+        keep_alive=settings.ollama_keep_alive,
     )

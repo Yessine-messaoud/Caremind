@@ -82,3 +82,20 @@ def test_ollama_embedder_batches_and_checks_dim() -> None:
     wrong_dim = OllamaEmbedder("m", dim=4, http=_client(httpx.MockTransport(handler)))
     with pytest.raises(RuntimeError, match="EMBEDDING_DIM"):
         wrong_dim.embed_query("q")
+
+
+def test_ollama_payloads_carry_cpu_and_keep_alive_options() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content))
+        if request.url.path == "/api/embed":
+            return httpx.Response(200, json={"embeddings": [[0.0, 1.0]]})
+        return httpx.Response(200, json={"message": {"content": "ok"}})
+
+    http = _client(httpx.MockTransport(handler))
+    OllamaEmbedder("e", dim=2, num_gpu=0, keep_alive="30m", http=http).embed_query("q")
+    OllamaClient("m", keep_alive="30m", http=http).chat(MESSAGES)
+    assert bodies[0]["options"] == {"num_gpu": 0}
+    assert bodies[0]["keep_alive"] == "30m"
+    assert bodies[1]["keep_alive"] == "30m"

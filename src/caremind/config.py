@@ -26,9 +26,11 @@ class Settings(BaseSettings):
     llm_model: str = "qwen2.5:7b"
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=1024, gt=0)
-    llm_num_ctx: int = Field(default=8192, gt=0)
+    llm_num_ctx: int = Field(default=4096, gt=0)
     llm_timeout_s: float = Field(default=300.0, gt=0)
     ollama_base_url: str = "http://localhost:11434"
+    # How long Ollama keeps models loaded: avoids reloading between requests.
+    ollama_keep_alive: str = "30m"
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr | None = None
     prompt_version: str = "v2"
@@ -37,6 +39,9 @@ class Settings(BaseSettings):
     embedding_model: str = "bge-m3"
     embedding_dim: int = Field(default=1024, gt=0)
     embedding_batch_size: int = Field(default=16, gt=0)
+    # GPU layers for the embedding model; 0 = CPU, which leaves the (6 GB) GPU to the
+    # LLM and avoids swapping both models at each request. None = Ollama default.
+    embedding_num_gpu: int | None = 0
     reranker_model: str = "BAAI/bge-reranker-base"
 
     # Retrieval pipeline toggles
@@ -46,6 +51,9 @@ class Settings(BaseSettings):
     candidate_k: int = Field(default=20, gt=0)
     top_k: int = Field(default=5, gt=0)
     rrf_k: int = Field(default=60, gt=0)
+    # Chunks scoring below this are dropped; no chunk left => refusal without LLM call.
+    # Dense cosine with bge-m3: ~0.55-0.70 relevant vs ~0.25 off-topic (tuned in eval).
+    min_score: float = Field(default=0.40, ge=-1.0, le=1.0)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":

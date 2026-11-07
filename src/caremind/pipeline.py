@@ -27,9 +27,11 @@ class RagPipeline:
     def ask(self, question: str, city: str | None = None) -> AskResult:
         tracer = Tracer()
         with tracer.step("retrieve", query=question, k=self.settings.top_k) as step:
-            chunks = self.retriever.search(question, self.settings.top_k)
+            retrieved = self.retriever.search(question, self.settings.top_k)
+            chunks = [c for c in retrieved if c.score >= self.settings.min_score]
             step.details["chunk_ids"] = [c.chunk_id for c in chunks]
-            step.details["scores"] = [round(c.score, 4) for c in chunks]
+            step.details["scores"] = [round(c.score, 4) for c in retrieved]
+            step.details["below_min_score"] = len(retrieved) - len(chunks)
 
         with tracer.step("generate", prompt_version=self.settings.prompt_version) as step:
             generated = generate_answer(
