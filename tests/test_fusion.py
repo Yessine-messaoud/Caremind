@@ -54,7 +54,13 @@ def test_variants() -> None:
     assert (dense.use_lexical, dense.use_rerank, dense.use_filters) == (False, False, False)
     full = settings_for_variant(base, "hybrid_rerank_filters")
     assert (full.use_lexical, full.use_rerank, full.use_filters) == (True, True, True)
-    assert list(VARIANTS) == ["dense", "hybrid", "hybrid_rerank", "hybrid_rerank_filters"]
+    assert list(VARIANTS) == [
+        "dense",
+        "dense_filters",
+        "hybrid",
+        "hybrid_rerank",
+        "hybrid_rerank_filters",
+    ]
     with pytest.raises(ValueError, match="Unknown variant"):
         settings_for_variant(base, "nope")
 

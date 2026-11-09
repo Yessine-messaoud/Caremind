@@ -52,8 +52,10 @@ class Settings(BaseSettings):
     reranker_batch_size: int = Field(default=16, gt=0)
 
     # Retrieval pipeline toggles
-    use_lexical: bool = True
-    use_rerank: bool = True
+    # Defaults = best measured variant (`dense_filters`, see eval/results/): on this French,
+    # homogeneous corpus, lexical search and the EN/ZH bge-reranker-base both lower recall.
+    use_lexical: bool = False
+    use_rerank: bool = False
     use_filters: bool = True
     candidate_k: int = Field(default=20, gt=0)
     top_k: int = Field(default=5, gt=0)

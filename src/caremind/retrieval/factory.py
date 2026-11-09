@@ -12,6 +12,8 @@ from caremind.retrieval.rerank import CrossEncoderReranker, Reranker
 
 VARIANTS: Final[dict[str, dict[str, bool]]] = {
     "dense": {"use_lexical": False, "use_rerank": False, "use_filters": False},
+    # Ablation (not in the original plan): isolates the effect of metadata filters.
+    "dense_filters": {"use_lexical": False, "use_rerank": False, "use_filters": True},
     "hybrid": {"use_lexical": True, "use_rerank": False, "use_filters": False},
     "hybrid_rerank": {"use_lexical": True, "use_rerank": True, "use_filters": False},
     "hybrid_rerank_filters": {"use_lexical": True, "use_rerank": True, "use_filters": True},
