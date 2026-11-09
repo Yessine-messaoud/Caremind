@@ -9,10 +9,9 @@ from pydantic import BaseModel, Field
 from caremind import __version__
 from caremind.config import get_settings
 from caremind.generation.llm import get_llm_client
-from caremind.indexing.embedder import get_embedder
 from caremind.ingestion.run import IngestReport, run_ingestion
 from caremind.pipeline import AskResult, RagPipeline
-from caremind.retrieval.dense import DenseRetriever
+from caremind.retrieval.factory import build_retriever
 
 app = FastAPI(title="CareMind", version=__version__)
 
@@ -31,8 +30,7 @@ class AskRequest(BaseModel):
 @lru_cache
 def get_pipeline() -> RagPipeline:
     settings = get_settings()
-    retriever = DenseRetriever(get_embedder(settings), settings.database_url)
-    return RagPipeline(retriever, get_llm_client(settings), settings)
+    return RagPipeline(build_retriever(settings), get_llm_client(settings), settings)
 
 
 @app.get("/health")

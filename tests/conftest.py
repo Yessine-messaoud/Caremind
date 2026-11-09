@@ -10,7 +10,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from caremind.config import get_settings
 from caremind.db.init import init_db
 from caremind.generation.llm import ChatMessage, LLMResponse
-from caremind.retrieval.models import RetrievedChunk
+from caremind.retrieval.models import RetrievalResult, RetrievedChunk
 
 TEST_DB_NAME = "caremind_test"
 
@@ -83,9 +83,9 @@ class FakeRetriever:
         self.chunks = chunks
         self.queries: list[tuple[str, int]] = []
 
-    def search(self, query: str, k: int) -> list[RetrievedChunk]:
+    def search(self, query: str, k: int) -> RetrievalResult:
         self.queries.append((query, k))
-        return self.chunks[:k]
+        return RetrievalResult(chunks=self.chunks[:k], details={"fake": True})
 
 
 def make_chunk(n: int = 1, **overrides: object) -> RetrievedChunk:

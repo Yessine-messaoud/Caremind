@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # LLM and avoids swapping both models at each request. None = Ollama default.
     embedding_num_gpu: int | None = 0
     reranker_model: str = "BAAI/bge-reranker-base"
+    reranker_device: str = "cpu"
+    reranker_batch_size: int = Field(default=16, gt=0)
 
     # Retrieval pipeline toggles
     use_lexical: bool = True
@@ -54,6 +56,8 @@ class Settings(BaseSettings):
     # Chunks scoring below this are dropped; no chunk left => refusal without LLM call.
     # Dense cosine with bge-m3: ~0.55-0.70 relevant vs ~0.25 off-topic (tuned in eval).
     min_score: float = Field(default=0.40, ge=-1.0, le=1.0)
+    # Same gate on the reranker relevance probability, used when reranking is on.
+    min_rerank_score: float = Field(default=0.05, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":

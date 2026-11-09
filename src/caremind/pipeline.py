@@ -1,4 +1,4 @@
-"""RAG v1 orchestration: retrieve -> generate, with tracing."""
+"""RAG orchestration: retrieve -> relevance gate -> generate, with tracing."""
 
 from typing import Any
 
@@ -8,6 +8,7 @@ from caremind.config import Settings
 from caremind.generation.answer import Citation, generate_answer
 from caremind.generation.llm import LLMClient
 from caremind.observability import Tracer, TraceStep
+from caremind.retrieval.factory import is_relevant
 from caremind.retrieval.models import Retriever
 
 
@@ -27,11 +28,12 @@ class RagPipeline:
     def ask(self, question: str, city: str | None = None) -> AskResult:
         tracer = Tracer()
         with tracer.step("retrieve", query=question, k=self.settings.top_k) as step:
-            retrieved = self.retriever.search(question, self.settings.top_k)
-            chunks = [c for c in retrieved if c.score >= self.settings.min_score]
+            result = self.retriever.search(question, self.settings.top_k)
+            chunks = [c for c in result.chunks if is_relevant(c, self.settings)]
+            step.details.update(result.details)
             step.details["chunk_ids"] = [c.chunk_id for c in chunks]
-            step.details["scores"] = [round(c.score, 4) for c in retrieved]
-            step.details["below_min_score"] = len(retrieved) - len(chunks)
+            step.details["scores"] = [round(c.score, 4) for c in result.chunks]
+            step.details["below_min_score"] = len(result.chunks) - len(chunks)
 
         with tracer.step("generate", prompt_version=self.settings.prompt_version) as step:
             generated = generate_answer(

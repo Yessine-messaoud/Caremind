@@ -49,7 +49,7 @@ def test_index_and_dense_search(database_url: str) -> None:
     stats = index_chunks(CHUNKS, embedder, database_url)
     assert (stats.documents, stats.chunks) == (2, 3)
 
-    results = DenseRetriever(embedder, database_url).search("cuir craquelé crème", k=2)
+    results = DenseRetriever(embedder, database_url).search("cuir craquelé crème", k=2).chunks
     assert results[0].chunk_id == "leather#0"
     assert results[0].source == "data/leather.md"
     assert results[0].material == ["leather"]
