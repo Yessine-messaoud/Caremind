@@ -1,12 +1,16 @@
 """LLM clients for free providers (local Ollama, Groq free tier) behind one protocol."""
 
-from collections.abc import Sequence
+import logging
+import time
+from collections.abc import Callable, Sequence
 from typing import Any, Literal, Protocol
 
 import httpx
 from pydantic import BaseModel
 
 from caremind.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class ChatMessage(BaseModel):
@@ -95,9 +99,13 @@ class GroqClient:
         api_key: str,
         base_url: str = "https://api.groq.com/openai/v1",
         timeout_s: float = 60.0,
+        max_retries: int = 5,
         http: httpx.Client | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.model = model
+        self.max_retries = max_retries
+        self._sleep = sleep
         self._http = http or httpx.Client(
             base_url=base_url,
             timeout=timeout_s,
@@ -121,8 +129,7 @@ class GroqClient:
         if json_schema is not None:
             # JSON mode; the schema itself must be described in the prompt.
             payload["response_format"] = {"type": "json_object"}
-        response = self._http.post("/chat/completions", json=payload)
-        response.raise_for_status()
+        response = self._post_with_retry(payload)
         data = response.json()
         usage = data.get("usage", {})
         return LLMResponse(
@@ -131,6 +138,26 @@ class GroqClient:
             input_tokens=usage.get("prompt_tokens", 0),
             output_tokens=usage.get("completion_tokens", 0),
         )
+
+    def _post_with_retry(self, payload: dict[str, Any]) -> httpx.Response:
+        """POST, waiting and retrying on 429 (free-tier rate limits) and 5xx errors."""
+        for attempt in range(self.max_retries + 1):
+            response = self._http.post("/chat/completions", json=payload)
+            retryable = response.status_code == 429 or response.status_code >= 500
+            if not retryable or attempt == self.max_retries:
+                response.raise_for_status()
+                return response
+            delay = _retry_delay(response, attempt)
+            logger.warning("Groq HTTP %s, retrying in %.1fs", response.status_code, delay)
+            self._sleep(delay)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+def _retry_delay(response: httpx.Response, attempt: int, cap_s: float = 60.0) -> float:
+    try:
+        return min(float(response.headers.get("retry-after", "")), cap_s)
+    except ValueError:
+        return min(2.0 ** (attempt + 1), cap_s)
 
 
 def get_llm_client(settings: Settings) -> LLMClient:
@@ -143,6 +170,26 @@ def get_llm_client(settings: Settings) -> LLMClient:
         )
     return OllamaClient(
         model=settings.llm_model,
+        base_url=settings.ollama_base_url,
+        num_ctx=settings.llm_num_ctx,
+        timeout_s=settings.llm_timeout_s,
+        keep_alive=settings.ollama_keep_alive,
+    )
+
+
+def get_judge_client(settings: Settings) -> LLMClient:
+    """LLM used as an evaluation judge (a stronger free model than the answering one)."""
+    if settings.judge_provider == "groq":
+        if settings.groq_api_key is None:
+            raise ValueError("GROQ_API_KEY is required for the Groq judge")
+        return GroqClient(
+            model=settings.judge_model,
+            api_key=settings.groq_api_key.get_secret_value(),
+            base_url=settings.groq_base_url,
+            timeout_s=120.0,
+        )
+    return OllamaClient(
+        model=settings.judge_model,
         base_url=settings.ollama_base_url,
         num_ctx=settings.llm_num_ctx,
         timeout_s=settings.llm_timeout_s,

@@ -29,3 +29,7 @@ models/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local secrets
+api_key.txt
+*.key

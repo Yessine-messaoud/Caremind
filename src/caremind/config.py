@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     prompt_version: str = "v2"
     router_prompt_version: str = "v1"
 
+    # Evaluation judge (RAGAS-style faithfulness / answer relevancy)
+    judge_provider: LLMProvider = "groq"
+    judge_model: str = "openai/gpt-oss-120b"
+
     # Embeddings (local via Ollama) / reranking
     embedding_model: str = "bge-m3"
     embedding_dim: int = Field(default=1024, gt=0)
