@@ -57,3 +57,18 @@ def test_variants() -> None:
     assert list(VARIANTS) == ["dense", "hybrid", "hybrid_rerank", "hybrid_rerank_filters"]
     with pytest.raises(ValueError, match="Unknown variant"):
         settings_for_variant(base, "nope")
+
+
+def test_rrf_weights() -> None:
+    fused = dict(rrf_fuse([["a"], ["b"]], k=60, weights=[1.0, 0.5]))
+    assert fused["a"] == pytest.approx(1 / 61)
+    assert fused["b"] == pytest.approx(0.5 / 61)
+    with pytest.raises(ValueError, match="one weight"):
+        rrf_fuse([["a"]], weights=[1.0, 2.0])
+
+
+def test_low_lexical_weight_keeps_dense_order() -> None:
+    dense = [make_chunk(1), make_chunk(2)]
+    lexical = [make_chunk(2), make_chunk(3)]
+    fused = fuse_rankings(dense, lexical, rrf_k=60, lexical_weight=0.0)
+    assert [c.chunk_id for c in fused][:2] == ["doc#1", "doc#2"]

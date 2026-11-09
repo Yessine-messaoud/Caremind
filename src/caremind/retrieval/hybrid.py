@@ -17,12 +17,19 @@ def _ms(start: float) -> float:
 
 
 def fuse_rankings(
-    dense: list[RetrievedChunk], lexical: list[RetrievedChunk], rrf_k: int
+    dense: list[RetrievedChunk],
+    lexical: list[RetrievedChunk],
+    rrf_k: int,
+    lexical_weight: float = 1.0,
 ) -> list[RetrievedChunk]:
-    """RRF-fuse two ranked lists; the fused score replaces `score`."""
+    """RRF-fuse two ranked lists (dense weight 1); the fused score replaces `score`."""
     pool: dict[str, RetrievedChunk] = {c.chunk_id: c for c in lexical}
     pool.update({c.chunk_id: c for c in dense})  # dense copy wins (same chunk anyway)
-    fused = rrf_fuse([[c.chunk_id for c in dense], [c.chunk_id for c in lexical]], k=rrf_k)
+    fused = rrf_fuse(
+        [[c.chunk_id for c in dense], [c.chunk_id for c in lexical]],
+        k=rrf_k,
+        weights=[1.0, lexical_weight],
+    )
     return [pool[cid].model_copy(update={"score": score}) for cid, score in fused]
 
 
@@ -36,6 +43,7 @@ class HybridRetriever:
         use_filters: bool = False,
         candidate_k: int = 20,
         rrf_k: int = 60,
+        lexical_weight: float = 1.0,
     ) -> None:
         self.embedder = embedder
         self.dense = dense
@@ -44,6 +52,7 @@ class HybridRetriever:
         self.use_filters = use_filters
         self.candidate_k = candidate_k
         self.rrf_k = rrf_k
+        self.lexical_weight = lexical_weight
 
     def search(self, query: str, k: int, filters: Filters | None = None) -> RetrievalResult:
         details: dict[str, Any] = {
@@ -76,7 +85,7 @@ class HybridRetriever:
             lexical = self.lexical.search(query, vector, self.candidate_k, filters)
             details["lexical_ms"] = _ms(start)
             details["lexical_hits"] = len(lexical)
-            candidates = fuse_rankings(dense, lexical, self.rrf_k)
+            candidates = fuse_rankings(dense, lexical, self.rrf_k, self.lexical_weight)
 
         details["candidates"] = len(candidates)
         if self.reranker is not None:

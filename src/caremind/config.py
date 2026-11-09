@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     candidate_k: int = Field(default=20, gt=0)
     top_k: int = Field(default=5, gt=0)
     rrf_k: int = Field(default=60, gt=0)
+    # Weight of the lexical ranking in RRF (dense = 1). Lexical search has no IDF in
+    # PostgreSQL and the material sheets share their vocabulary: it must weigh less.
+    rrf_lexical_weight: float = Field(default=1.0, ge=0.0)
     # Chunks scoring below this are dropped; no chunk left => refusal without LLM call.
     # Dense cosine with bge-m3: ~0.55-0.70 relevant vs ~0.25 off-topic (tuned in eval).
     min_score: float = Field(default=0.40, ge=-1.0, le=1.0)

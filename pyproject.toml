@@ -62,7 +62,7 @@ known-first-party = ["caremind", "tests"]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
-files = ["src/caremind", "tests"]
+files = ["src/caremind", "tests", "eval"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

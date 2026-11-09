@@ -42,6 +42,7 @@ def build_retriever(
         use_filters=settings.use_filters,
         candidate_k=settings.candidate_k,
         rrf_k=settings.rrf_k,
+        lexical_weight=settings.rrf_lexical_weight,
     )
 
 
