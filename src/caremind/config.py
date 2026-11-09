@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr | None = None
     prompt_version: str = "v2"
+    router_prompt_version: str = "v1"
 
     # Embeddings (local via Ollama) / reranking
     embedding_model: str = "bge-m3"

@@ -1,0 +1,136 @@
+"""Agent tools with JSON-schema specs (documented, and usable for native tool calling).
+
+Every call goes through `ToolBox.call`, which records a trace step with the tool name,
+its arguments, latency and a result summary.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from caremind.agent.models import SERVICE_TYPES, Provider, ServiceType
+from caremind.config import Settings
+from caremind.db.providers import find_providers
+from caremind.ingestion.vocabulary import GARMENT_TYPES, MATERIALS
+from caremind.observability import Tracer
+from caremind.pipeline import retrieve_step
+from caremind.retrieval.filters import extract_filters
+from caremind.retrieval.models import Filters, RetrievedChunk, Retriever
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+    def as_openai_tool(self) -> dict[str, Any]:
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": self.parameters,
+            },
+        }
+
+
+RAG_SEARCH = ToolSpec(
+    name="rag_search",
+    description="Search the indexed garment care knowledge base (material sheets, care "
+    "label symbols). Returns the most relevant passages.",
+    parameters={
+        "type": "object",
+        "properties": {
+            "query": {"type": "string"},
+            "filters": {
+                "type": "object",
+                "properties": {
+                    "material": {"type": "array", "items": {"enum": list(MATERIALS)}},
+                    "garment_type": {"type": "array", "items": {"enum": list(GARMENT_TYPES)}},
+                    "brand": {"type": ["string", "null"]},
+                },
+            },
+        },
+        "required": ["query"],
+    },
+)
+
+FIND_PROVIDER = ToolSpec(
+    name="find_provider",
+    description="Find (fictional) local service providers able to clean, alter or repair "
+    "a garment.",
+    parameters={
+        "type": "object",
+        "properties": {
+            "service_type": {"enum": list(SERVICE_TYPES)},
+            "city": {"type": "string"},
+            "material": {"type": ["string", "null"], "enum": [*MATERIALS, None]},
+        },
+        "required": ["service_type", "city"],
+    },
+)
+
+READ_LABEL = ToolSpec(
+    name="read_label",
+    description="Extract the fibre composition and care symbols from a photo of a care label.",
+    parameters={
+        "type": "object",
+        "properties": {"image": {"type": "string", "description": "base64-encoded image"}},
+        "required": ["image"],
+    },
+)
+
+TOOL_SPECS: tuple[ToolSpec, ...] = (RAG_SEARCH, FIND_PROVIDER, READ_LABEL)
+
+ProviderFinder = Callable[[ServiceType, str, str | None], list[Provider]]
+
+
+def build_filters(question: str, material: str | None) -> Filters:
+    """Filters extracted from the question, enriched with the router's material."""
+    filters = extract_filters(question)
+    if material and material not in filters.material:
+        filters.material.append(material)
+    return filters
+
+
+class ToolBox:
+    def __init__(
+        self,
+        retriever: Retriever,
+        settings: Settings,
+        provider_finder: ProviderFinder | None = None,
+    ) -> None:
+        self.retriever = retriever
+        self.settings = settings
+        self._find: ProviderFinder = provider_finder or self._find_in_db
+
+    def _find_in_db(
+        self, service_type: ServiceType, city: str, material: str | None
+    ) -> list[Provider]:
+        return find_providers(self.settings.database_url, service_type, city, material)
+
+    def rag_search(
+        self, tracer: Tracer, query: str, filters: Filters | None = None
+    ) -> list[RetrievedChunk]:
+        return retrieve_step(
+            tracer,
+            self.retriever,
+            query,
+            self.settings,
+            filters=filters,
+            step_name="tool:rag_search",
+        )
+
+    def find_provider(
+        self, tracer: Tracer, service_type: ServiceType, city: str, material: str | None = None
+    ) -> list[Provider]:
+        """Providers for this service in the city; drops the material constraint if empty."""
+        args = {"service_type": service_type, "city": city, "material": material}
+        with tracer.step("tool:find_provider", **args) as step:
+            providers = self._find(service_type, city, material)
+            if not providers and material is not None:
+                providers = self._find(service_type, city, None)
+                step.details["material_relaxed"] = True
+            step.details["results"] = [p.name for p in providers]
+        return providers

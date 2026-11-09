@@ -2,6 +2,7 @@ import math
 import zlib
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 import psycopg
 import pytest
@@ -10,7 +11,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from caremind.config import get_settings
 from caremind.db.init import init_db
 from caremind.generation.llm import ChatMessage, LLMResponse
-from caremind.retrieval.models import RetrievalResult, RetrievedChunk
+from caremind.retrieval.models import Filters, RetrievalResult, RetrievedChunk
 
 TEST_DB_NAME = "caremind_test"
 
@@ -72,7 +73,12 @@ class FakeLLM:
         self.calls: list[list[ChatMessage]] = []
 
     def chat(
-        self, messages: Sequence[ChatMessage], *, temperature: float = 0.0, max_tokens: int = 1024
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
         self.calls.append(list(messages))
         return LLMResponse(text=self.text, model="fake", input_tokens=100, output_tokens=20)
@@ -82,9 +88,11 @@ class FakeRetriever:
     def __init__(self, chunks: list[RetrievedChunk]) -> None:
         self.chunks = chunks
         self.queries: list[tuple[str, int]] = []
+        self.filters: list[Filters | None] = []
 
-    def search(self, query: str, k: int) -> RetrievalResult:
+    def search(self, query: str, k: int, filters: Filters | None = None) -> RetrievalResult:
         self.queries.append((query, k))
+        self.filters.append(filters)
         return RetrievalResult(chunks=self.chunks[:k], details={"fake": True})
 
 
@@ -104,3 +112,31 @@ def make_chunk(n: int = 1, **overrides: object) -> RetrievedChunk:
 
 
 NOW = datetime(2026, 11, 6, tzinfo=UTC)
+
+
+class ScriptedLLM:
+    """Router calls (json_schema given) get `router_reply`; answer calls get `answer`."""
+
+    def __init__(self, router_reply: str | Exception, answer: str = "Réponse [1].") -> None:
+        self.router_reply = router_reply
+        self.answer = answer
+        self.schema_calls = 0
+        self.answer_calls = 0
+
+    def chat(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        json_schema: dict[str, Any] | None = None,
+    ) -> LLMResponse:
+        if json_schema is not None:
+            self.schema_calls += 1
+            if isinstance(self.router_reply, Exception):
+                raise self.router_reply
+            return LLMResponse(
+                text=self.router_reply, model="fake", input_tokens=50, output_tokens=10
+            )
+        self.answer_calls += 1
+        return LLMResponse(text=self.answer, model="fake", input_tokens=100, output_tokens=20)

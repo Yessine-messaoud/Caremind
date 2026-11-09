@@ -3,6 +3,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
+from caremind.db.providers import find_providers
 from caremind.db.seed import seed_providers
 from caremind.indexing.indexer import index_chunks
 from caremind.ingestion.models import Chunk
@@ -70,3 +71,14 @@ def test_seed_providers_is_idempotent(database_url: str) -> None:
     second = seed_providers(database_url, SEED)
     assert first == second == _count(database_url, "providers")
     assert first >= 20
+
+
+def test_find_providers_filters_city_service_and_material(database_url: str) -> None:
+    seed_providers(database_url, SEED)
+    leather = find_providers(database_url, "cobbler", "paris", "leather")
+    assert [p.name for p in leather] == ["Cordonnerie Exemple Montmartre"]
+    assert leather[0].is_fictional
+    assert find_providers(database_url, "cobbler", "Paris", "silk") == []
+    cheapest_first = find_providers(database_url, "dry_cleaning", "Lyon")
+    assert len(cheapest_first) == 1
+    assert find_providers(database_url, "repair", "Atlantis") == []

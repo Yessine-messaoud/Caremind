@@ -23,6 +23,16 @@ _MODEL_SOURCES_RE = re.compile(
     r"(?:\s*(?:[-*]|\[\d+\]|\d+[.)]).*(?:\n|$))+\s*\Z",
     re.IGNORECASE,
 )
+# Phrases a model uses when the sources do not answer the question.
+_REFUSAL_RE = re.compile(
+    r"(ne (?:contiennent|contient|mentionnent|mentionne|fournissent|fournit|traitent|traite|"
+    r"précisent|précise|abordent|aborde) (?:pas|aucune?)|n'(?:abordent|aborde|indiquent|indique|"
+    r"expliquent|explique) pas|pas d'information|aucune information|je ne (?:peux|suis) pas"
+    r"|do(?:es)? not (?:contain|mention|provide|cover|include|address|explain)"
+    r"|no (?:specific )?information|(?:can ?not|can't|unable to) (?:provide|answer|find))",
+    re.IGNORECASE,
+)
+REFUSAL_MAX_CHARS = 400
 
 
 class Citation(BaseModel):
@@ -38,6 +48,8 @@ class GeneratedAnswer(BaseModel):
     answer: str
     citations: list[Citation]
     language: Language
+    # True when no answer could be grounded (no relevant source, or the model declined).
+    refused: bool = False
     llm: LLMResponse | None = None
 
 
@@ -69,6 +81,16 @@ def clean_answer(text: str, n_sources: int) -> str:
     return _CITATION_RE.sub(keep_valid, text).strip()
 
 
+def looks_like_refusal(text: str) -> bool:
+    """Short answer stating that the sources do not answer the question.
+
+    Long answers mentioning a gap ("the sources do not cover X, but ...") are partial
+    answers and are not refusals.
+    """
+    body = _CITATION_RE.sub("", text).strip()
+    return len(body) <= REFUSAL_MAX_CHARS and bool(_REFUSAL_RE.search(body))
+
+
 def format_sources(citations: Sequence[Citation], language: Language) -> str:
     lines = [SOURCES_HEADER[language]]
     lines += [f"[{c.number}] {c.title} — {c.section} ({c.source})" for c in citations]
@@ -86,7 +108,9 @@ def generate_answer(
 ) -> GeneratedAnswer:
     language = detect_language(question)
     if not chunks:
-        return GeneratedAnswer(answer=NO_CONTEXT_ANSWER[language], citations=[], language=language)
+        return GeneratedAnswer(
+            answer=NO_CONTEXT_ANSWER[language], citations=[], language=language, refused=True
+        )
 
     language_name = LANGUAGE_NAMES[language]
     system = load_prompt("answer", prompt_version, "system").format(language=language_name)
@@ -100,6 +124,13 @@ def generate_answer(
     )
 
     body = clean_answer(response.text, len(chunks))
+    if looks_like_refusal(body):
+        # Small models still cite sources while declining: a refusal cites nothing.
+        body = _CITATION_RE.sub("", body)
+        body = re.sub(r"\s+([.,])", r"\1", body).strip()
+        return GeneratedAnswer(
+            answer=body, citations=[], language=language, refused=True, llm=response
+        )
     citations = [
         Citation(
             number=n,

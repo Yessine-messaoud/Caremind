@@ -45,15 +45,17 @@ class HybridRetriever:
         self.candidate_k = candidate_k
         self.rrf_k = rrf_k
 
-    def search(self, query: str, k: int) -> RetrievalResult:
+    def search(self, query: str, k: int, filters: Filters | None = None) -> RetrievalResult:
         details: dict[str, Any] = {
             "lexical": self.lexical is not None,
             "rerank": self.reranker is not None,
             "filters_enabled": self.use_filters,
         }
-        filters: Filters | None = None
-        if self.use_filters:
+        if not self.use_filters:
+            filters = None
+        elif filters is None:
             filters = extract_filters(query)
+        if filters is not None:
             details["filters"] = filters.model_dump()
 
         start = perf_counter()

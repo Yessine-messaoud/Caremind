@@ -41,6 +41,6 @@ class DenseRetriever:
             rows = conn.execute(sql, {"q": to_pgvector(vector), "k": k, **params}).fetchall()
         return [RetrievedChunk.model_validate({**r, "dense_score": r["score"]}) for r in rows]
 
-    def search(self, query: str, k: int) -> RetrievalResult:
-        chunks = self.search_vector(self.embedder.embed_query(query), k)
+    def search(self, query: str, k: int, filters: Filters | None = None) -> RetrievalResult:
+        chunks = self.search_vector(self.embedder.embed_query(query), k, filters)
         return RetrievalResult(chunks=chunks)

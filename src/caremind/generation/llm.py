@@ -22,8 +22,15 @@ class LLMResponse(BaseModel):
 
 
 class LLMClient(Protocol):
+    """Chat completion. With `json_schema`, the reply must be a JSON object matching it."""
+
     def chat(
-        self, messages: Sequence[ChatMessage], *, temperature: float = 0.0, max_tokens: int = 1024
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse: ...
 
 
@@ -47,7 +54,12 @@ class OllamaClient:
         self._http = http or httpx.Client(base_url=base_url, timeout=timeout_s)
 
     def chat(
-        self, messages: Sequence[ChatMessage], *, temperature: float = 0.0, max_tokens: int = 1024
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
         payload: dict[str, Any] = {
             "model": self.model,
@@ -61,6 +73,8 @@ class OllamaClient:
         }
         if self.keep_alive is not None:
             payload["keep_alive"] = self.keep_alive
+        if json_schema is not None:
+            payload["format"] = json_schema  # Ollama structured outputs
         response = self._http.post("/api/chat", json=payload)
         response.raise_for_status()
         data = response.json()
@@ -91,17 +105,23 @@ class GroqClient:
         )
 
     def chat(
-        self, messages: Sequence[ChatMessage], *, temperature: float = 0.0, max_tokens: int = 1024
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        json_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
-        response = self._http.post(
-            "/chat/completions",
-            json={
-                "model": self.model,
-                "messages": _payload_messages(messages),
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            },
-        )
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": _payload_messages(messages),
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if json_schema is not None:
+            # JSON mode; the schema itself must be described in the prompt.
+            payload["response_format"] = {"type": "json_object"}
+        response = self._http.post("/chat/completions", json=payload)
         response.raise_for_status()
         data = response.json()
         usage = data.get("usage", {})

@@ -42,25 +42,27 @@
 - [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 4 – Retrieval avancé
-- [ ] Recherche lexicale (`tsvector`, config FR/EN)
-- [ ] Fusion Reciprocal Rank Fusion (dense + lexical)
-- [ ] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5 (⚠ dépendance lourde : sentence-transformers/torch → demander)
+- [x] Recherche lexicale (`tsvector`, config FR/EN)
+- [x] Fusion Reciprocal Rank Fusion (dense + lexical)
+- [x] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5 (extra `rerank`, torch CPU)
+- [ ] Calibrer `MIN_RERANK_SCORE` et mesurer les variantes (`eval/probe_retrieval.py`) — modèle en téléchargement
 - [x] Seuil de score minimal `MIN_SCORE=0.40` (hors sujet ≈ 0.24 vs ≈ 0.6 pertinent) → refus sans appel LLM
-- [ ] Extraction de filtres depuis la question (matière, type de vêtement, marque)
-- [ ] Filtrage par métadonnées dans les requêtes SQL
-- [ ] Flags de config pour activer/désactiver chaque étape (variantes d'éval)
-- [ ] Tests : RRF (fonction pure), extraction de filtres, pipeline par variante
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] Extraction de filtres depuis la question (matière, type de vêtement, marque)
+- [x] Filtrage par métadonnées dans les requêtes SQL
+- [x] Flags de config pour activer/désactiver chaque étape (variantes d'éval)
+- [x] Tests : RRF (fonction pure), extraction de filtres, pipeline par variante
+- [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 5 – Agent
-- [ ] Outil `rag_search(query, filters)`
-- [ ] Outil `find_provider(service_type, city, material)` (requête PostgreSQL)
-- [ ] Routeur (tool calling du LLM gratuit) : entretien / dommage-réparation / étiquette / hors sujet
-- [ ] Refus poli + rappel du périmètre pour le hors sujet
-- [ ] Traces : outil, arguments, latence, tokens par étape → champ `trace` de `/ask`
-- [ ] `/ask` renvoie `{answer, citations[], providers[], trace}` et accepte `city`
-- [ ] Tests : routage, outils, traces
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] Outil `rag_search(query, filters)`
+- [x] Outil `find_provider(service_type, city, material)` (requête PostgreSQL)
+- [x] Routeur (LLM + sortie JSON contrainte par schéma, repli mots-clés) : entretien / dommage-réparation / étiquette / hors sujet
+- [x] Refus poli + rappel du périmètre pour le hors sujet
+- [x] Traces : outil, arguments, latence, tokens par étape → champ `trace` de `/ask`
+- [x] `/ask` renvoie `{answer, citations[], providers[], trace}` et accepte `city`
+- [x] Tests : routage, outils, traces
+- [x] Détection des refus (citations retirées, champ `refused`), correction du type de prestataire
+- [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 6 – Évaluation (priorité haute)
 - [ ] `eval/questions.jsonl` : 60–100 questions annotées (entretien, dommages, étiquettes, hors sujet, pièges sans réponse) avec réponse attendue, sources, route attendue

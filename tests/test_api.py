@@ -3,17 +3,19 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from caremind.api.main import app, get_pipeline
+from caremind.agent import Router, ToolBox
+from caremind.agent.agent import CareAgent
+from caremind.api.main import app, get_agent
 from caremind.config import Settings
-from caremind.pipeline import RagPipeline
-from tests.conftest import FakeLLM, FakeRetriever, make_chunk
+from tests.conftest import FakeRetriever, ScriptedLLM, make_chunk
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     settings = Settings(_env_file=None)
-    pipeline = RagPipeline(FakeRetriever([make_chunk(1)]), FakeLLM("Lavez à 30 °C [1]."), settings)
-    app.dependency_overrides[get_pipeline] = lambda: pipeline
+    llm = ScriptedLLM('{"route": "care"}', "Lavez à 30 °C [1].")
+    agent = CareAgent(Router(llm), ToolBox(FakeRetriever([make_chunk(1)]), settings), llm, settings)
+    app.dependency_overrides[get_agent] = lambda: agent
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -31,7 +33,8 @@ def test_ask_returns_answer_citations_and_trace(client: TestClient) -> None:
     assert body["answer"].startswith("Lavez à 30 °C [1].")
     assert body["citations"][0]["chunk_id"] == "doc#1"
     assert body["providers"] == []
-    assert [s["name"] for s in body["trace"]] == ["retrieve", "generate"]
+    assert body["route"] == "care"
+    assert [s["name"] for s in body["trace"]] == ["route", "tool:rag_search", "generate"]
 
 
 def test_ask_validates_question(client: TestClient) -> None:

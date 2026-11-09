@@ -7,10 +7,11 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from caremind import __version__
+from caremind.agent import CareAgent, LabelReadingUnavailableError, build_agent
 from caremind.config import get_settings
 from caremind.generation.llm import get_llm_client
 from caremind.ingestion.run import IngestReport, run_ingestion
-from caremind.pipeline import AskResult, RagPipeline
+from caremind.pipeline import AskResult
 from caremind.retrieval.factory import build_retriever
 
 app = FastAPI(title="CareMind", version=__version__)
@@ -28,9 +29,9 @@ class AskRequest(BaseModel):
 
 
 @lru_cache
-def get_pipeline() -> RagPipeline:
+def get_agent() -> CareAgent:
     settings = get_settings()
-    return RagPipeline(build_retriever(settings), get_llm_client(settings), settings)
+    return build_agent(build_retriever(settings), get_llm_client(settings), settings)
 
 
 @app.get("/health")
@@ -39,10 +40,11 @@ def health() -> HealthResponse:
 
 
 @app.post("/ask")
-def ask(request: AskRequest, pipeline: Annotated[RagPipeline, Depends(get_pipeline)]) -> AskResult:
-    if request.image is not None:
-        raise HTTPException(status_code=501, detail="Label photo reading is not available yet.")
-    return pipeline.ask(request.question, city=request.city)
+def ask(request: AskRequest, agent: Annotated[CareAgent, Depends(get_agent)]) -> AskResult:
+    try:
+        return agent.ask(request.question, city=request.city, image=request.image)
+    except LabelReadingUnavailableError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
 
 
 @app.post("/ingest")

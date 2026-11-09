@@ -1,8 +1,11 @@
+import pytest
+
 from caremind.generation.answer import (
     cited_numbers,
     clean_answer,
     format_context,
     generate_answer,
+    looks_like_refusal,
 )
 from tests.conftest import FakeLLM, make_chunk
 
@@ -63,3 +66,33 @@ def test_answer_without_citations_has_no_sources_block() -> None:
     result = generate_answer("Quel temps fait-il ?", [make_chunk(1)], llm)
     assert result.citations == []
     assert "Sources" not in result.answer
+
+
+def test_refusal_with_citations_is_stripped_and_flagged() -> None:
+    llm = FakeLLM(
+        "The sources provided do not contain specific instructions on how to fix a hole "
+        "in jeans [1][2][3]."
+    )
+    result = generate_answer("How do I fix a hole in my jeans?", [make_chunk(1)] * 3, llm)
+    assert result.refused is True
+    assert result.citations == []
+    assert result.answer == (
+        "The sources provided do not contain specific instructions on how to fix a hole in jeans."
+    )
+
+
+def test_no_context_is_a_refusal() -> None:
+    assert generate_answer("Laver la laine ?", [], FakeLLM()).refused is True
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Les sources ne contiennent pas d'information sur ce sujet [1].", True),
+        ("Je ne peux pas répondre à partir des sources fournies.", True),
+        ("Lavez à 30 °C [1]. Séchez à plat [2].", False),
+        ("Lavez à 30 °C [1]. " * 30 + "Les sources ne précisent pas la durée.", False),
+    ],
+)
+def test_looks_like_refusal(text: str, expected: bool) -> None:
+    assert looks_like_refusal(text) is expected

@@ -44,4 +44,6 @@ class RetrievalResult(BaseModel):
 
 
 class Retriever(Protocol):
-    def search(self, query: str, k: int) -> RetrievalResult: ...
+    def search(self, query: str, k: int, filters: Filters | None = None) -> RetrievalResult:
+        """`filters` overrides the filters a retriever would extract itself (if it does)."""
+        ...
