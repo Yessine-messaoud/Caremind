@@ -33,3 +33,6 @@ Thumbs.db
 # Local secrets
 api_key.txt
 *.key
+
+# Evaluation judge cache (re-creatable)
+eval/results/judge_cache.jsonl
