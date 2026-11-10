@@ -35,4 +35,4 @@ api_key.txt
 *.key
 
 # Evaluation judge cache (re-creatable)
-eval/results/judge_cache.jsonl
+eval/results/**/judge_cache.jsonl
