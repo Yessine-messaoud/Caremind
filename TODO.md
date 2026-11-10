@@ -45,7 +45,7 @@
 - [x] Recherche lexicale (`tsvector`, config FR/EN)
 - [x] Fusion Reciprocal Rank Fusion (dense + lexical)
 - [x] Reranker cross-encoder `BAAI/bge-reranker-base`, top-k final = 5 (extra `rerank`, torch CPU)
-- [ ] Calibrer `MIN_RERANK_SCORE` et mesurer les variantes (`eval/probe_retrieval.py`) — modèle en téléchargement
+- [x] Mesurer les variantes : le reranker (EN/ZH) dégrade le français → non utilisé par défaut, `MIN_RERANK_SCORE=0.05` conservé
 - [x] Seuil de score minimal `MIN_SCORE=0.40` (hors sujet ≈ 0.24 vs ≈ 0.6 pertinent) → refus sans appel LLM
 - [x] Extraction de filtres depuis la question (matière, type de vêtement, marque)
 - [x] Filtrage par métadonnées dans les requêtes SQL
@@ -65,13 +65,15 @@
 - [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 6 – Évaluation (priorité haute)
-- [ ] `eval/questions.jsonl` : 60–100 questions annotées (entretien, dommages, étiquettes, hors sujet, pièges sans réponse) avec réponse attendue, sources, route attendue
-- [ ] `eval/run_eval.py --variant ...`
-- [ ] Métriques RAGAS : faithfulness, answer relevancy, context precision, context recall
-- [ ] Métriques maison : taux de refus correct, précision du routeur, latence p50/p95, coût moyen par requête (0 € en gratuit → reporter tokens/requête)
-- [ ] Variantes : `dense` → `hybrid` → `hybrid_rerank` → `hybrid_rerank_filters`
-- [ ] Export tableaux markdown dans `eval/results/`
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] `eval/questions.jsonl` : 80 questions annotées (39 entretien, 10 étiquettes, 17 dommages, 7 sans réponse, 7 hors sujet) avec sources, route, refus, type de prestataire
+- [x] `eval/run_eval.py --variant ... --mode retrieval|full --judge`
+- [x] Métriques RAGAS : faithfulness, answer relevancy (juge LLM gratuit Groq `gpt-oss-120b`, cache disque), context precision/recall (sur sources annotées)
+- [x] Métriques maison : refus corrects / à tort, précision routeur et type de prestataire, précision des citations, latence p50/p95, tokens/requête (coût 0 €)
+- [x] Variantes : `dense`, `dense_filters`, `hybrid`, `hybrid_rerank`, `hybrid_rerank_filters` → défaut `dense_filters`
+- [x] Ablation prompt v2 vs v3 → v2 conservé (v3 : +1 refus correct, −3 pts faithfulness)
+- [x] Correctif : filtres de retrieval limités aux matières citées dans la question (le routeur devinait « nylon » → +4,6 pts hit@5 de bout en bout)
+- [x] Export tableaux markdown dans `eval/results/` + README
+- [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 7 – Vision
 - [ ] `read_label(image)` : extraction composition + symboles (modèle vision gratuit : Ollama `qwen2.5vl` / `llava` ou Groq)

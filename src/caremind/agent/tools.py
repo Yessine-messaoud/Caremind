@@ -86,12 +86,15 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (RAG_SEARCH, FIND_PROVIDER, READ_LABEL)
 ProviderFinder = Callable[[ServiceType, str, str | None], list[Provider]]
 
 
-def build_filters(question: str, material: str | None) -> Filters:
-    """Filters extracted from the question, enriched with the router's material."""
-    filters = extract_filters(question)
-    if material and material not in filters.material:
-        filters.material.append(material)
-    return filters
+def build_filters(question: str) -> Filters:
+    """Retrieval filters: only materials and brands named in the question.
+
+    The router's material is deliberately not used here. The 7B router guesses a
+    material the user never named (e.g. "nylon" for leggings), and filtering on that
+    guess hides the right sheet (elastane): it cost 6 points of hit@5 in evaluation.
+    The router's material is still used to match providers.
+    """
+    return extract_filters(question)
 
 
 class ToolBox:

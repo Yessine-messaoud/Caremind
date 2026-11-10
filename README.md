@@ -1,18 +1,203 @@
 # CareMind
 
-Agentic RAG assistant for garment care and repair. It answers only from indexed sources, cites them, and points to repair providers when needed.
+**Agentic RAG assistant for garment care and repair**, built to extend the life of clothes.
+Ask *"How do I wash my merino sweater?"* or *"My leather jacket is cracked, what can I do?"*:
+CareMind answers **only from indexed sources**, **cites them**, says so when it does not know,
+and points you to a (fictional) local provider when a repair is needed.
 
-> Work in progress. See [TODO.md](TODO.md).
+Runs **100 % on free models**: a local LLM through Ollama (`qwen2.5:7b` on a 6 GB laptop GPU),
+local `bge-m3` embeddings, PostgreSQL + pgvector. Groq's free tier is only used as an
+evaluation judge.
 
-## Quickstart
+> Résumé en français en fin de document.
+
+## Highlights
+
+- **Grounded answers with verified citations** — `[n]` markers are validated against the
+  retrieved sources; a refusal never carries citations; answers follow the question's
+  language (FR/EN) even when sources are French.
+- **Agent with a measurable router** — the LLM returns a schema-constrained JSON decision
+  (route, material, garment, service type, city); tools are called deterministically and every
+  step is traced (tool, arguments, latency, tokens). A keyword router takes over if the LLM
+  fails.
+- **Evaluation first** — 80 hand-labelled questions, ID-based retrieval metrics, router and
+  refusal metrics, RAGAS-style faithfulness / answer relevancy with an LLM judge, latency
+  percentiles. Every pipeline stage can be toggled to compare variants.
+- **Evidence over assumptions** — the evaluation showed that hybrid search and the
+  `bge-reranker-base` cross-encoder *hurt* on this corpus, so the default pipeline is
+  dense retrieval + metadata filters (see [Results](#results)).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Q[Question + city] --> R{Router<br/>LLM JSON schema<br/>keyword fallback}
+    R -- off_topic --> X[Polite refusal<br/>no tool call]
+    R -- care --> S[rag_search]
+    R -- repair --> S
+    R -- repair --> P[find_provider<br/>PostgreSQL]
+    S --> F[Metadata filters<br/>material / brand]
+    F --> D[Dense search<br/>pgvector cosine]
+    D -. optional .-> L[Lexical tsvector + RRF]
+    L -. optional .-> K[Cross-encoder rerank]
+    D --> G{Relevance gate}
+    G -- nothing relevant --> N[Refusal without LLM call]
+    G --> A[Grounded generation<br/>qwen2.5:7b, cited]
+    A --> O[Answer + citations + providers + trace]
+    P --> O
+```
+
+| Layer | Implementation |
+|---|---|
+| Ingestion | Section-based chunking of markdown sheets (secondary split > ~500 tokens, 50-token overlap), FR/EN vocabulary tagging (`material[]`, `garment_type[]`), JSONL export |
+| Index | PostgreSQL 16 + pgvector (HNSW, cosine) and a language-aware generated `tsvector` |
+| Retrieval | Dense, lexical, weighted RRF, cross-encoder reranking, metadata filters — each toggled by config |
+| Generation | Versioned prompts, citation validation, refusal detection, sources appended automatically |
+| Agent | Router + `rag_search`, `find_provider` (`read_label` specified, phase 7) |
+| API | FastAPI: `POST /ask`, `POST /ingest`, `GET /health` |
+| Evaluation | `eval/run_eval.py`: retrieval and full modes, LLM judge with disk cache |
+
+## Knowledge base
+
+- **13 material sheets** (wool, merino, cashmere, silk, cotton, linen, denim, leather, suede,
+  polyester, viscose, nylon, elastane) with fixed sections: characteristics, washing, drying,
+  ironing, storage, common mistakes, common repairs.
+- **34 care-label symbols** (ISO 3758 families) with maximum temperatures and prohibitions.
+- **25 clearly fictional providers** (dry cleaning, alterations, cobbler, repair) in 7 French
+  cities.
+
+## Results
+
+Evaluation set: [`eval/questions.jsonl`](eval/questions.jsonl), **80 hand-labelled questions**
+(39 care, 10 care labels, 17 damage/repair, 7 in-domain but unanswerable, 7 off-topic;
+62 FR / 18 EN), each with the expected route, refusal flag, service type and
+`(doc_id, section)` sources. A test checks that every expected source exists in the index.
+
+### Retrieval variants (no LLM)
+
+| Variant | Hit@5 | MRR@5 | Ctx precision | Ctx recall | False refusals | p50 |
+|---|---|---|---|---|---|---|
+| `dense` | 93.9% | 0.822 | 81.0% | 92.2% | 0.0% | 82 ms |
+| **`dense_filters`** (default) | **97.0%** | **0.854** | **84.4%** | **95.2%** | 0.0% | 107 ms |
+| `hybrid` (dense + lexical, RRF) | 86.4% | 0.692 | 67.8% | 84.3% | 0.0% | 106 ms |
+| `hybrid_rerank` | 72.7% | 0.584 | 58.1% | 70.2% | 18.2% | 7.7 s |
+| `hybrid_rerank_filters` | 72.7% | 0.601 | 59.8% | 69.4% | 19.7% | 6.6 s |
+
+Context precision / recall follow RAGAS's definitions, computed against the labelled sources
+instead of an LLM judge. Latencies on a laptop CPU (reranker on CPU).
+
+**What the numbers say**
+
+- **Metadata filters help** (+3.1 pts hit@5): restricting to the material named in the question
+  removes near-duplicate sections of other sheets.
+- **Lexical search hurts** (−7.5 pts). PostgreSQL `ts_rank_cd` has no IDF, and the 13 sheets
+  share the same vocabulary ("laver", "sécher"...), so generic sections such as *common
+  mistakes* match every question. Down-weighting lexical in RRF (0.3) only recovers part of
+  the loss (89.4%).
+- **`bge-reranker-base` hurts a lot** (−21 pts, ×80 latency) and rejects relevant passages:
+  it is trained on English and Chinese and mis-scores French text. It is, however, an
+  excellent off-topic detector (≈0.0003 vs ≥0.13), a job the router already does.
+
+### End-to-end agent
+
+Full agent (router → tools → generation), judged by `openai/gpt-oss-120b` on Groq's free tier.
+Retrieval metrics are lower than above because the query goes through the router and one
+label question is misrouted as off-topic.
+
+| Configuration | Hit@5 | Correct refusals | False refusals | Faithfulness | Answer relevancy | Citation prec. | Router acc. | p50 / p95 |
+|---|---|---|---|---|---|---|---|---|
+| `dense`, prompt v2 | 92.4% | 71.4% | 1.5% | 91.0% | 81.0% | 78.3% | 95.0% | 6.6 s / 11.8 s |
+| **`dense_filters`, prompt v2** (default) | **95.5%** | 71.4% | 1.5% | **95.3%** | 81.5% | 72.8% | 95.0% | 6.6 s / 12.0 s |
+| `dense_filters`, prompt v3 | 95.5% | 78.6% | 1.5% | 92.3% | **81.7%** | 74.5% | 95.0% | 6.2 s / 11.6 s |
+
+*Correct refusals* is measured on the 14 off-topic and unanswerable questions; *false refusals*
+on the 66 answerable ones. Cost per query is 0 € (local LLM); about 1,350 tokens per query.
+Full tables: [`eval/results/`](eval/results/).
+
+**What the numbers say**
+
+- **Filter only on what the user said.** The first full run reached only 90.9% hit@5: the 7B
+  router *guessed* a material ("nylon" for leggings or a swimsuit) and the filter then hid the
+  right sheet (elastane). Filters now use only materials and brands named in the question; the
+  router's material is kept for provider matching. Hit@5 went back to 95.5%.
+- **Off-topic is solved, unanswerable is not.** All off-topic questions are refused by the
+  router, but in-domain questions the base cannot answer (e.g. mohair, dyeing) are refused only
+  3 times out of 7: the model transfers advice from a neighbouring material. These answers drive
+  most of the faithfulness loss (≈0.6 on that category).
+- **Prompt v3 is not worth it.** Forbidding cross-material transfer refuses one more question
+  but makes the 7B model hedge on answerable ones (−3 pts faithfulness), so v2 stays the
+  default. A stricter relevance gate or a larger model are better levers.
+- Variance: Ollama is not fully deterministic even at temperature 0; the provider-type metric
+  (9 questions) moved between 77.8% and 88.9% across identical runs.
+
+## Getting started
+
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com).
 
 ```bash
-cp .env.example .env
-docker compose up -d                # PostgreSQL 16 + pgvector
-uv sync --extra dev
-uv run python -m caremind.db.init   # create schema
-uv run pytest
+cp .env.example .env                 # optional: GROQ_API_KEY for the evaluation judge
+docker compose up -d                 # PostgreSQL 16 + pgvector
+ollama pull qwen2.5:7b && ollama pull bge-m3
+uv sync --extra dev                  # add --extra rerank for the cross-encoder variants
+uv run python -m caremind.db.init
+uv run python -m caremind.ingestion.run     # chunk, embed, index, load providers
 uv run uvicorn caremind.api.main:app --reload
 ```
 
-LLM: free providers only. Ollama by default (local), Groq free tier as an option.
+```bash
+curl -s localhost:8000/ask -H "Content-Type: application/json" \
+  -d '{"question": "Ma veste en cuir est craquelée, que faire ?", "city": "Paris"}'
+```
+
+Response: `{answer, citations[], providers[], route, refused, trace[]}`.
+
+### Tests and evaluation
+
+```bash
+uv run pytest                        # unit + integration (uses a separate caremind_test DB)
+uv run ruff check . && uv run mypy
+uv run python eval/run_eval.py --all-variants --mode retrieval
+uv run python eval/run_eval.py --variant dense_filters --mode full --judge
+```
+
+## Design choices
+
+- **Free models only.** Ollama for generation and embeddings; embeddings run on CPU
+  (`num_gpu=0`) so the 6 GB GPU is left to the LLM — this removed model swapping and cut
+  generation latency from ~75 s to 3–11 s.
+- **Router with structured output, not a free tool-calling loop.** A 7B model is far more
+  reliable when it fills a JSON schema; the routing decision becomes a measurable metric.
+- **Refusals are enforced in code, not only in the prompt.** A relevance gate skips the LLM
+  when nothing relevant is retrieved, and short "the sources don't say" answers are stripped of
+  their citations: prompt instructions alone did not stop the 7B model from citing while
+  declining.
+- **LLM judge without the `ragas` package.** Same definitions (claim-level faithfulness,
+  answer relevancy through generated questions and embedding similarity), no heavy dependency,
+  judge model swappable; results are cached so a rate-limited free-tier run can resume.
+
+## Limitations
+
+- The evaluation set was also used to choose the default variant and prompt: numbers are
+  optimistic compared with a held-out set.
+- The knowledge base is small and hand-written (13 sheets); brand care guides are not
+  collected yet.
+- The judge (gpt-oss-120b) is itself an LLM; its verdicts are not human-validated.
+- Latency is that of a laptop (RTX 3050 6 GB, CPU embeddings).
+
+## Roadmap
+
+- `read_label`: care-label photo → composition and symbols → filters (phase 7).
+- Streamlit demo (phase 8).
+- A multilingual reranker (`bge-reranker-v2-m3`) on GPU; BM25 with real IDF (e.g. ParadeDB)
+  to retest hybrid search.
+- Public brand care guides, collected within robots.txt and terms of use.
+
+## Résumé (FR)
+
+CareMind est un assistant RAG agentique pour l'entretien et la réparation des vêtements. Il
+répond uniquement à partir de sources indexées (13 fiches matières, symboles d'étiquettes),
+cite ses sources, refuse proprement hors périmètre et oriente vers des prestataires fictifs.
+Tout tourne sur des modèles gratuits (Ollama en local). L'évaluation sur 80 questions annotées
+montre que la recherche dense avec filtres de métadonnées est la meilleure configuration sur ce
+corpus : la recherche lexicale et le reranker `bge-reranker-base` (anglais/chinois) dégradent
+les résultats.

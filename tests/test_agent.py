@@ -122,9 +122,9 @@ def test_image_is_not_supported_yet() -> None:
         agent.ask("Que dit mon étiquette ?", image="aGVsbG8=")
 
 
-def test_build_filters_merges_router_material() -> None:
-    assert build_filters("mon pull en laine", "merino").material == ["wool", "merino"]
-    assert build_filters("mon pull en laine", "wool").material == ["wool"]
+def test_build_filters_only_uses_materials_named_in_question() -> None:
+    assert build_filters("mon pull en laine").material == ["wool"]
+    assert build_filters("Pourquoi mes leggings perdent leur élasticité ?").is_empty
 
 
 def test_tool_specs_are_openai_compatible() -> None:

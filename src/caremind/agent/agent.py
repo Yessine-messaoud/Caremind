@@ -88,7 +88,7 @@ class CareAgent:
                 trace=tracer.steps,
             )
 
-        chunks = self.tools.rag_search(tracer, question, build_filters(question, decision.material))
+        chunks = self.tools.rag_search(tracer, question, build_filters(question))
         generated = generate_step(tracer, self.llm, question, chunks, self.settings)
         answer = generated.answer
         providers: list[Provider] = []
