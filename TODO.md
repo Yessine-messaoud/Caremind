@@ -76,13 +76,15 @@
 - [x] ✅ Tests verts, ruff/mypy propres, commit
 
 ## Phase 7 – Vision
-- [ ] `read_label(image)` : extraction composition + symboles (modèle vision gratuit : Ollama `qwen2.5vl` / `llava` ou Groq)
-- [ ] Mapping symboles extraits → `care_symbols.json`
-- [ ] Conversion en filtres → `rag_search`
-- [ ] Support `image` dans `POST /ask` + route étiquette dans l'agent
-- [ ] Questions d'éval avec photos d'étiquettes
-- [ ] Tests (LLM mocké)
-- [ ] ✅ Tests verts, ruff/mypy propres, commit
+- [x] `read_label(image)` : composition + symboles via Ollama `qwen2.5vl:3b` (sortie JSON contrainte par schéma)
+- [x] Mapping vers le vocabulaire (matières canoniques, « laine mérinos » → merino) et `care_symbols.json` (un symbole par famille)
+- [x] Conversion en filtres (fibres ≥ 10 %) → `rag_search` ; lecture citée comme source [1]
+- [x] Support `image` (base64 / data URL, validée) dans `POST /ask` + route `label` (422 si image invalide)
+- [x] Éval : 12 étiquettes synthétiques (`eval/make_label_images.py`), `eval/run_label_eval.py`, prompts v1 (codes) vs v2 (description)
+- [x] Décision mesurée : composition fiable (94–100 %), symboles non (≤ 45 %) → `VISION_USE_SYMBOLS=false`
+- [x] Tests (modèle de vision mocké)
+- [x] ✅ Tests verts, ruff/mypy propres, commit
+- [ ] Photos réelles d'étiquettes pour l'éval ; modèle de vision plus grand pour les symboles
 
 ## Phase 8 – Démo & doc
 - [ ] `app/streamlit_app.py` : question, ville, upload photo, réponse + sources + prestataires + trace

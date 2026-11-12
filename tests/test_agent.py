@@ -116,7 +116,7 @@ def test_off_topic_refuses_without_tools() -> None:
     assert [s.name for s in result.trace] == ["route"]
 
 
-def test_image_is_not_supported_yet() -> None:
+def test_image_without_label_reader_raises() -> None:
     agent, _, _, _ = _agent(_decision("care"))
     with pytest.raises(LabelReadingUnavailableError):
         agent.ask("Que dit mon étiquette ?", image="aGVsbG8=")

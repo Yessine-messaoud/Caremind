@@ -6,8 +6,8 @@ CareMind answers **only from indexed sources**, **cites them**, says so when it 
 and points you to a (fictional) local provider when a repair is needed.
 
 Runs **100 % on free models**: a local LLM through Ollama (`qwen2.5:7b` on a 6 GB laptop GPU),
-local `bge-m3` embeddings, PostgreSQL + pgvector. Groq's free tier is only used as an
-evaluation judge.
+local `bge-m3` embeddings, a local `qwen2.5vl:3b` vision model for care label photos,
+PostgreSQL + pgvector. Groq's free tier is only used as an evaluation judge.
 
 > Résumé en français en fin de document.
 
@@ -23,6 +23,9 @@ evaluation judge.
 - **Evaluation first** — 80 hand-labelled questions, ID-based retrieval metrics, router and
   refusal metrics, RAGAS-style faithfulness / answer relevancy with an LLM judge, latency
   percentiles. Every pipeline stage can be toggled to compare variants.
+- **Care label photos** — a local vision model reads the fibre composition, which becomes
+  retrieval filters and a cited source; symbol reading is measured and kept out of answers
+  until it is reliable.
 - **Evidence over assumptions** — the evaluation showed that hybrid search and the
   `bge-reranker-base` cross-encoder *hurt* on this corpus, so the default pipeline is
   dense retrieval + metadata filters (see [Results](#results)).
@@ -32,6 +35,7 @@ evaluation judge.
 ```mermaid
 flowchart LR
     Q[Question + city] --> R{Router<br/>LLM JSON schema<br/>keyword fallback}
+    I[Label photo] --> V[read_label<br/>qwen2.5vl:3b] --> S
     R -- off_topic --> X[Polite refusal<br/>no tool call]
     R -- care --> S[rag_search]
     R -- repair --> S
@@ -53,7 +57,8 @@ flowchart LR
 | Index | PostgreSQL 16 + pgvector (HNSW, cosine) and a language-aware generated `tsvector` |
 | Retrieval | Dense, lexical, weighted RRF, cross-encoder reranking, metadata filters — each toggled by config |
 | Generation | Versioned prompts, citation validation, refusal detection, sources appended automatically |
-| Agent | Router + `rag_search`, `find_provider` (`read_label` specified, phase 7) |
+| Agent | Router + `rag_search`, `find_provider`, `read_label` (photo → composition → filters + cited source) |
+| Vision | `qwen2.5vl:3b` via Ollama, JSON-schema output mapped to the vocabulary and `care_symbols.json` |
 | API | FastAPI: `POST /ask`, `POST /ingest`, `GET /health` |
 | Evaluation | `eval/run_eval.py`: retrieval and full modes, LLM judge with disk cache |
 
@@ -130,6 +135,27 @@ Full tables: [`eval/results/`](eval/results/).
 - Variance: Ollama is not fully deterministic even at temperature 0; the provider-type metric
   (9 questions) moved between 77.8% and 88.9% across identical runs.
 
+### Care label photos
+
+12 synthetic care labels ([`eval/make_label_images.py`](eval/make_label_images.py): bilingual
+composition text and simplified ISO 3758 pictograms, slight rotation and blur) with exact
+ground truth, read by `qwen2.5vl:3b` on the laptop GPU.
+
+| Prompt | Material P / R | % exact | Symbol P / R | p50 |
+|---|---|---|---|---|
+| **v1** — the model picks catalogue codes (default) | 94.1% / 94.1% | 94.1% | 45.1% / 41.8% | 4.3 s |
+| v2 — the model describes each pictogram, Python maps it to a code | **100% / 100%** | **100%** | 28.2% / 20.0% | 10.1 s |
+
+- **Composition is reliable**, so it drives the answer: fibres ≥ 10 % become retrieval filters
+  and the reading is passed to the LLM as a numbered source the answer cites.
+- **Symbols are not.** The 3B model misses crosses, dots and bars (the iron is read as
+  "dry flat", "do not bleach" as "bleach"). Describing the pictograms instead of choosing a
+  code did not help: the model returns nearly the same description for every label.
+  A misread symbol is harmful advice, so symbols are read and traced but **kept out of the
+  answer** (`VISION_USE_SYMBOLS=false`) until a model passes this benchmark.
+- A label question takes ~50 s end to end: the vision model and the 7B LLM do not fit
+  together in 6 GB of VRAM, so Ollama swaps them.
+
 ## Getting started
 
 Requirements: Docker, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com).
@@ -137,7 +163,7 @@ Requirements: Docker, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.
 ```bash
 cp .env.example .env                 # optional: GROQ_API_KEY for the evaluation judge
 docker compose up -d                 # PostgreSQL 16 + pgvector
-ollama pull qwen2.5:7b && ollama pull bge-m3
+ollama pull qwen2.5:7b && ollama pull bge-m3 && ollama pull qwen2.5vl:3b
 uv sync --extra dev                  # add --extra rerank for the cross-encoder variants
 uv run python -m caremind.db.init
 uv run python -m caremind.ingestion.run     # chunk, embed, index, load providers
@@ -149,6 +175,8 @@ curl -s localhost:8000/ask -H "Content-Type: application/json" \
   -d '{"question": "Ma veste en cuir est craquelée, que faire ?", "city": "Paris"}'
 ```
 
+With a label photo: `"image": "<base64 PNG/JPEG>"` (a data URL is accepted).
+
 Response: `{answer, citations[], providers[], route, refused, trace[]}`.
 
 ### Tests and evaluation
@@ -158,6 +186,7 @@ uv run pytest                        # unit + integration (uses a separate carem
 uv run ruff check . && uv run mypy
 uv run python eval/run_eval.py --all-variants --mode retrieval
 uv run python eval/run_eval.py --variant dense_filters --mode full --judge
+uv run python eval/make_label_images.py && uv run python eval/run_label_eval.py
 ```
 
 ## Design choices
@@ -183,10 +212,13 @@ uv run python eval/run_eval.py --variant dense_filters --mode full --judge
   collected yet.
 - The judge (gpt-oss-120b) is itself an LLM; its verdicts are not human-validated.
 - Latency is that of a laptop (RTX 3050 6 GB, CPU embeddings).
+- Label reading is measured on synthetic images only; real photos (folds, glare, worn
+  print) will be harder. Care symbols are not used in answers yet.
 
 ## Roadmap
 
-- `read_label`: care-label photo → composition and symbols → filters (phase 7).
+- Care symbols: a larger vision model (`qwen2.5vl:7b`, once VRAM allows) or per-symbol
+  crops; a set of real label photos.
 - Streamlit demo (phase 8).
 - A multilingual reranker (`bge-reranker-v2-m3`) on GPU; BM25 with real IDF (e.g. ParadeDB)
   to retest hybrid search.
@@ -197,6 +229,9 @@ uv run python eval/run_eval.py --variant dense_filters --mode full --judge
 CareMind est un assistant RAG agentique pour l'entretien et la réparation des vêtements. Il
 répond uniquement à partir de sources indexées (13 fiches matières, symboles d'étiquettes),
 cite ses sources, refuse proprement hors périmètre et oriente vers des prestataires fictifs.
+Une photo d'étiquette est lue par un modèle de vision local : la composition (fiable) sert de
+filtre et de source citée ; les symboles, encore mal lus par un modèle 3B, sont écartés des
+réponses.
 Tout tourne sur des modèles gratuits (Ollama en local). L'évaluation sur 80 questions annotées
 montre que la recherche dense avec filtres de métadonnées est la meilleure configuration sur ce
 corpus : la recherche lexicale et le reranker `bge-reranker-base` (anglais/chinois) dégradent

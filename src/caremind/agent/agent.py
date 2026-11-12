@@ -3,7 +3,8 @@
 Routing:
 - care      -> rag_search -> cited answer
 - repair    -> rag_search (advice) + find_provider (orientation)
-- label     -> read_label -> filters -> rag_search   (image given; phase 7)
+- label     -> read_label -> filters -> rag_search -> answer citing the label itself
+              (when a photo is given; the router is not called)
 - off_topic -> polite refusal recalling the scope, no tool call
 """
 
@@ -17,6 +18,7 @@ from caremind.generation.llm import LLMClient
 from caremind.observability import Tracer
 from caremind.pipeline import AskResult, generate_step
 from caremind.text import Language, detect_language
+from caremind.vision.labels import label_chunk, label_filters, label_query, merge_filters
 
 OFF_TOPIC_ANSWER: dict[Language, str] = {
     "fr": "Je suis CareMind : je réponds uniquement aux questions sur l'entretien, le "
@@ -40,8 +42,16 @@ NO_PROVIDER_HINT: dict[Language, str] = {
 }
 
 
+UNREADABLE_LABEL: dict[Language, str] = {
+    "fr": "Je n'ai pas réussi à lire la composition ni les symboles de cette étiquette. "
+    "Essayez une photo plus nette, bien éclairée et prise de face.",
+    "en": "I could not read the composition or the symbols on this label. Try a sharper, "
+    "well-lit photo taken straight on.",
+}
+
+
 class LabelReadingUnavailableError(RuntimeError):
-    """Raised for photo questions until `read_label` exists (phase 7)."""
+    """Raised for photo questions when no label reader (vision model) is configured."""
 
 
 def format_providers(providers: Sequence[Provider], language: Language) -> str:
@@ -76,7 +86,7 @@ class CareAgent:
         tracer = Tracer()
         language = detect_language(question)
         if image is not None:
-            raise LabelReadingUnavailableError("Label photo reading is not available yet.")
+            return self._ask_label(tracer, question, image, language)
 
         decision = self._route(tracer, question)
         if decision.route == "off_topic":
@@ -113,6 +123,36 @@ class CareAgent:
             citations=generated.citations,
             providers=[p.model_dump(mode="json") for p in providers],
             route=decision.route,
+            refused=generated.refused,
+            trace=tracer.steps,
+        )
+
+    def _ask_label(
+        self, tracer: Tracer, question: str, image: str, language: Language
+    ) -> AskResult:
+        """read_label -> filters -> rag_search; the reading itself is cited as source [1]."""
+        if self.tools.label_reader is None:
+            raise LabelReadingUnavailableError("Label photo reading is not configured.")
+        reading = self.tools.read_label(tracer, image)
+        use_symbols = self.settings.vision_use_symbols
+        if reading.is_empty or not (reading.composition or use_symbols):
+            return AskResult(
+                answer=UNREADABLE_LABEL[language],
+                citations=[],
+                route="label",
+                refused=True,
+                trace=tracer.steps,
+            )
+        filters = merge_filters(build_filters(question), label_filters(reading))
+        chunks = self.tools.rag_search(tracer, label_query(question, reading, language), filters)
+        label = label_chunk(
+            reading, self.tools.label_reader.symbols, language, include_symbols=use_symbols
+        )
+        generated = generate_step(tracer, self.llm, question, [label, *chunks], self.settings)
+        return AskResult(
+            answer=generated.answer,
+            citations=generated.citations,
+            route="label",
             refused=generated.refused,
             trace=tracer.steps,
         )

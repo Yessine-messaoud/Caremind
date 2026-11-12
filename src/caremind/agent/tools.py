@@ -16,6 +16,8 @@ from caremind.observability import Tracer
 from caremind.pipeline import retrieve_step
 from caremind.retrieval.filters import extract_filters
 from caremind.retrieval.models import Filters, RetrievedChunk, Retriever
+from caremind.vision.labels import LabelReading
+from caremind.vision.reader import LabelReader
 
 
 @dataclass(frozen=True)
@@ -103,10 +105,12 @@ class ToolBox:
         retriever: Retriever,
         settings: Settings,
         provider_finder: ProviderFinder | None = None,
+        label_reader: LabelReader | None = None,
     ) -> None:
         self.retriever = retriever
         self.settings = settings
         self._find: ProviderFinder = provider_finder or self._find_in_db
+        self.label_reader = label_reader
 
     def _find_in_db(
         self, service_type: ServiceType, city: str, material: str | None
@@ -137,3 +141,15 @@ class ToolBox:
                 step.details["material_relaxed"] = True
             step.details["results"] = [p.name for p in providers]
         return providers
+
+    def read_label(self, tracer: Tracer, image_b64: str) -> LabelReading:
+        """Composition and care symbols read from a label photo by the vision model."""
+        if self.label_reader is None:
+            raise RuntimeError("No label reader configured")
+        with tracer.step("tool:read_label", image_chars=len(image_b64)) as step:
+            result = self.label_reader.read(image_b64)
+            step.input_tokens = result.input_tokens
+            step.output_tokens = result.output_tokens
+            step.details["model"] = result.model
+            step.details.update(result.reading.model_dump(exclude={"text"}))
+        return result.reading

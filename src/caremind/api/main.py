@@ -13,6 +13,7 @@ from caremind.generation.llm import get_llm_client
 from caremind.ingestion.run import IngestReport, run_ingestion
 from caremind.pipeline import AskResult
 from caremind.retrieval.factory import build_retriever
+from caremind.vision.reader import InvalidImageError, get_label_reader
 
 app = FastAPI(title="CareMind", version=__version__)
 
@@ -25,13 +26,20 @@ class HealthResponse(BaseModel):
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     city: str | None = None
-    image: str | None = Field(default=None, description="Base64 label photo (phase 7)")
+    image: str | None = Field(
+        default=None, description="Base64 care label photo (PNG/JPEG/WEBP, data URL accepted)"
+    )
 
 
 @lru_cache
 def get_agent() -> CareAgent:
     settings = get_settings()
-    return build_agent(build_retriever(settings), get_llm_client(settings), settings)
+    return build_agent(
+        build_retriever(settings),
+        get_llm_client(settings),
+        settings,
+        label_reader=get_label_reader(settings),
+    )
 
 
 @app.get("/health")
@@ -43,6 +51,8 @@ def health() -> HealthResponse:
 def ask(request: AskRequest, agent: Annotated[CareAgent, Depends(get_agent)]) -> AskResult:
     try:
         return agent.ask(request.question, city=request.city, image=request.image)
+    except InvalidImageError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LabelReadingUnavailableError as exc:
         raise HTTPException(status_code=501, detail=str(exc)) from exc
 

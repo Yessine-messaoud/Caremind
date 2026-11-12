@@ -36,6 +36,19 @@ class Settings(BaseSettings):
     prompt_version: str = "v2"
     router_prompt_version: str = "v1"
 
+    # Care label photos (local vision model via Ollama)
+    vision_model: str = "qwen2.5vl:3b"
+    vision_prompt_version: str = "v1"
+    vision_num_ctx: int = Field(default=4096, gt=0)
+    # Short keep-alive: the vision model and the 7B LLM do not fit together in 6 GB.
+    vision_keep_alive: str = "2m"
+    max_image_bytes: int = Field(default=8_000_000, gt=0)
+    # Use the care symbols read on the photo in the answer. Off by default: qwen2.5vl:3b
+    # reads compositions well (94-100 %) but symbols poorly (~45 % precision, see
+    # eval/results/), and a misread symbol (e.g. "bleach" instead of "do not bleach") is
+    # harmful advice. Symbols are still read and traced.
+    vision_use_symbols: bool = False
+
     # Evaluation judge (RAGAS-style faithfulness / answer relevancy)
     judge_provider: LLMProvider = "groq"
     judge_model: str = "openai/gpt-oss-120b"
@@ -68,6 +81,10 @@ class Settings(BaseSettings):
     min_score: float = Field(default=0.40, ge=-1.0, le=1.0)
     # Same gate on the reranker relevance probability, used when reranking is on.
     min_rerank_score: float = Field(default=0.05, ge=0.0, le=1.0)
+
+    @property
+    def care_symbols_path(self) -> Path:
+        return self.data_dir / "care_symbols.json"
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "Settings":

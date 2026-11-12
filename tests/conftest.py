@@ -122,6 +122,7 @@ class ScriptedLLM:
         self.answer = answer
         self.schema_calls = 0
         self.answer_calls = 0
+        self.answer_messages: list[list[ChatMessage]] = []
 
     def chat(
         self,
@@ -139,4 +140,5 @@ class ScriptedLLM:
                 text=self.router_reply, model="fake", input_tokens=50, output_tokens=10
             )
         self.answer_calls += 1
+        self.answer_messages.append(list(messages))
         return LLMResponse(text=self.answer, model="fake", input_tokens=100, output_tokens=20)

@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,8 @@ from caremind.agent import Router, ToolBox
 from caremind.agent.agent import CareAgent
 from caremind.api.main import app, get_agent
 from caremind.config import Settings
+from caremind.vision.labels import load_care_symbols
+from caremind.vision.reader import OllamaLabelReader
 from tests.conftest import FakeRetriever, ScriptedLLM, make_chunk
 
 
@@ -41,6 +44,22 @@ def test_ask_validates_question(client: TestClient) -> None:
     assert client.post("/ask", json={"question": ""}).status_code == 422
 
 
-def test_ask_with_image_not_available_yet(client: TestClient) -> None:
+def test_ask_with_image_without_label_reader(client: TestClient) -> None:
     response = client.post("/ask", json={"question": "Étiquette ?", "image": "aGVsbG8="})
     assert response.status_code == 501
+
+
+def test_ask_with_invalid_image_is_rejected() -> None:
+    settings = Settings(_env_file=None)
+    llm = ScriptedLLM('{"route": "care"}', "Lavez à 30 °C [1].")
+    reader = OllamaLabelReader("vl", load_care_symbols(Path("data/care_symbols.json")))
+    tools = ToolBox(FakeRetriever([make_chunk(1)]), settings, label_reader=reader)
+    app.dependency_overrides[get_agent] = lambda: CareAgent(Router(llm), tools, llm, settings)
+    try:
+        response = TestClient(app).post(
+            "/ask", json={"question": "Étiquette ?", "image": "aGVsbG8="}
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 422
+    assert "format" in response.json()["detail"]
