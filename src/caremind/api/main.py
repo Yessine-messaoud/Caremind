@@ -38,7 +38,7 @@ def get_agent() -> CareAgent:
         build_retriever(settings),
         get_llm_client(settings),
         settings,
-        label_reader=get_label_reader(settings),
+        label_reader=get_label_reader(settings) if settings.vision_enabled else None,
     )
 
 
@@ -54,7 +54,7 @@ def ask(request: AskRequest, agent: Annotated[CareAgent, Depends(get_agent)]) ->
     except InvalidImageError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LabelReadingUnavailableError as exc:
-        raise HTTPException(status_code=501, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/ingest")

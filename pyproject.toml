@@ -26,6 +26,9 @@ rerank = [
     "sentence-transformers>=3.0",
     "torch>=2.4",
 ]
+demo = [
+    "streamlit>=1.40",
+]
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu" }]
@@ -63,7 +66,7 @@ known-first-party = ["caremind", "tests"]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
-files = ["src/caremind", "tests", "eval"]
+files = ["src/caremind", "tests", "eval", "app"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

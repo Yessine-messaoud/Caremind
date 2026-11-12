@@ -84,10 +84,11 @@
 - [x] Décision mesurée : composition fiable (94–100 %), symboles non (≤ 45 %) → `VISION_USE_SYMBOLS=false`
 - [x] Tests (modèle de vision mocké)
 - [x] ✅ Tests verts, ruff/mypy propres, commit
-- [ ] Photos réelles d'étiquettes pour l'éval ; modèle de vision plus grand pour les symboles
+- [x] Service photo désactivé par défaut (`VISION_ENABLED=false` → HTTP 503 « indisponible »)
+- [ ] Photos réelles d'étiquettes pour l'éval, puis réactivation ; modèle de vision plus grand pour les symboles
 
 ## Phase 8 – Démo & doc
-- [ ] `app/streamlit_app.py` : question, ville, upload photo, réponse + sources + prestataires + trace
+- [x] `app/streamlit_app.py` : question, ville, exemples, réponse + sources + prestataires + trace (upload photo affiché « indisponible »), testé avec `AppTest`
 - [ ] README (EN) : présentation, architecture + schéma, installation, commandes, résultats d'éval, limites, pistes d'amélioration, résumé FR
 - [ ] Captures / GIF de démo
 - [ ] ✅ Tests verts, ruff/mypy propres, commit final

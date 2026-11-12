@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     router_prompt_version: str = "v1"
 
     # Care label photos (local vision model via Ollama)
+    # Label photo service. Off until it is validated on real label photos: when off,
+    # photo questions get "service unavailable" (HTTP 503).
+    vision_enabled: bool = False
     vision_model: str = "qwen2.5vl:3b"
     vision_prompt_version: str = "v1"
     vision_num_ctx: int = Field(default=4096, gt=0)

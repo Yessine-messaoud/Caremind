@@ -46,7 +46,8 @@ def test_ask_validates_question(client: TestClient) -> None:
 
 def test_ask_with_image_without_label_reader(client: TestClient) -> None:
     response = client.post("/ask", json={"question": "Étiquette ?", "image": "aGVsbG8="})
-    assert response.status_code == 501
+    assert response.status_code == 503
+    assert "indisponible" in response.json()["detail"]
 
 
 def test_ask_with_invalid_image_is_rejected() -> None:

@@ -50,6 +50,12 @@ UNREADABLE_LABEL: dict[Language, str] = {
 }
 
 
+LABEL_SERVICE_UNAVAILABLE = (
+    "Label photo reading is temporarily unavailable. "
+    "La lecture des photos d'étiquettes est momentanément indisponible."
+)
+
+
 class LabelReadingUnavailableError(RuntimeError):
     """Raised for photo questions when no label reader (vision model) is configured."""
 
@@ -132,7 +138,7 @@ class CareAgent:
     ) -> AskResult:
         """read_label -> filters -> rag_search; the reading itself is cited as source [1]."""
         if self.tools.label_reader is None:
-            raise LabelReadingUnavailableError("Label photo reading is not configured.")
+            raise LabelReadingUnavailableError(LABEL_SERVICE_UNAVAILABLE)
         reading = self.tools.read_label(tracer, image)
         use_symbols = self.settings.vision_use_symbols
         if reading.is_empty or not (reading.composition or use_symbols):

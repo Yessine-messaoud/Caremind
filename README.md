@@ -25,7 +25,8 @@ PostgreSQL + pgvector. Groq's free tier is only used as an evaluation judge.
   percentiles. Every pipeline stage can be toggled to compare variants.
 - **Care label photos** — a local vision model reads the fibre composition, which becomes
   retrieval filters and a cited source; symbol reading is measured and kept out of answers
-  until it is reliable.
+  until it is reliable. The photo service is **disabled for now** (`VISION_ENABLED=false`,
+  HTTP 503) until it is validated on real label photos.
 - **Evidence over assumptions** — the evaluation showed that hybrid search and the
   `bge-reranker-base` cross-encoder *hurt* on this corpus, so the default pipeline is
   dense retrieval + metadata filters (see [Results](#results)).
@@ -164,10 +165,11 @@ Requirements: Docker, [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.
 cp .env.example .env                 # optional: GROQ_API_KEY for the evaluation judge
 docker compose up -d                 # PostgreSQL 16 + pgvector
 ollama pull qwen2.5:7b && ollama pull bge-m3 && ollama pull qwen2.5vl:3b
-uv sync --extra dev                  # add --extra rerank for the cross-encoder variants
+uv sync --extra dev --extra demo     # add --extra rerank for the cross-encoder variants
 uv run python -m caremind.db.init
 uv run python -m caremind.ingestion.run     # chunk, embed, index, load providers
 uv run uvicorn caremind.api.main:app --reload
+uv run streamlit run app/streamlit_app.py  # demo UI (in-process agent)
 ```
 
 ```bash
@@ -175,7 +177,8 @@ curl -s localhost:8000/ask -H "Content-Type: application/json" \
   -d '{"question": "Ma veste en cuir est craquelée, que faire ?", "city": "Paris"}'
 ```
 
-With a label photo: `"image": "<base64 PNG/JPEG>"` (a data URL is accepted).
+With a label photo: `"image": "<base64 PNG/JPEG>"` (a data URL is accepted). The photo
+service is disabled by default and answers 503; set `VISION_ENABLED=true` to try it.
 
 Response: `{answer, citations[], providers[], route, refused, trace[]}`.
 
@@ -219,7 +222,6 @@ uv run python eval/make_label_images.py && uv run python eval/run_label_eval.py
 
 - Care symbols: a larger vision model (`qwen2.5vl:7b`, once VRAM allows) or per-symbol
   crops; a set of real label photos.
-- Streamlit demo (phase 8).
 - A multilingual reranker (`bge-reranker-v2-m3`) on GPU; BM25 with real IDF (e.g. ParadeDB)
   to retest hybrid search.
 - Public brand care guides, collected within robots.txt and terms of use.
