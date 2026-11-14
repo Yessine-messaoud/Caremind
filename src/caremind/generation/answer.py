@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from caremind.generation.llm import ChatMessage, LLMClient, LLMResponse
 from caremind.generation.prompts import load_prompt
@@ -50,6 +50,10 @@ class GeneratedAnswer(BaseModel):
     language: Language
     # True when no answer could be grounded (no relevant source, or the model declined).
     refused: bool = False
+    # Every [n] the model wrote (before invalid numbers were dropped), and the number of
+    # sources it was given: measures citation validity.
+    raw_citations: list[int] = Field(default_factory=list)
+    n_sources: int = 0
     llm: LLMResponse | None = None
 
 
@@ -68,6 +72,16 @@ def cited_numbers(text: str, n_sources: int) -> list[int]:
             if 1 <= n <= n_sources and n not in numbers:
                 numbers.append(n)
     return numbers
+
+
+def raw_cited_numbers(text: str) -> list[int]:
+    """Every source number cited in the model's text, valid or not (its own list excluded)."""
+    body = _MODEL_SOURCES_RE.sub("", text.strip())
+    return [
+        int(raw)
+        for match in _CITATION_RE.finditer(body)
+        for raw in re.split(r"\s*[,;]\s*", match.group(1))
+    ]
 
 
 def clean_answer(text: str, n_sources: int) -> str:
@@ -124,12 +138,19 @@ def generate_answer(
     )
 
     body = clean_answer(response.text, len(chunks))
+    raw = raw_cited_numbers(response.text)
     if looks_like_refusal(body):
         # Small models still cite sources while declining: a refusal cites nothing.
         body = _CITATION_RE.sub("", body)
         body = re.sub(r"\s+([.,])", r"\1", body).strip()
         return GeneratedAnswer(
-            answer=body, citations=[], language=language, refused=True, llm=response
+            answer=body,
+            citations=[],
+            language=language,
+            refused=True,
+            llm=response,
+            raw_citations=raw,
+            n_sources=len(chunks),
         )
     citations = [
         Citation(
@@ -143,4 +164,11 @@ def generate_answer(
         for n in sorted(cited_numbers(body, len(chunks)))
     ]
     answer = f"{body}\n\n{format_sources(citations, language)}" if citations else body
-    return GeneratedAnswer(answer=answer, citations=citations, language=language, llm=response)
+    return GeneratedAnswer(
+        answer=answer,
+        citations=citations,
+        language=language,
+        llm=response,
+        raw_citations=raw,
+        n_sources=len(chunks),
+    )

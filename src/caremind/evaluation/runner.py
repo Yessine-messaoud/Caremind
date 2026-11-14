@@ -1,186 +1,85 @@
-"""Evaluation runner.
+"""Evaluation runner: traceable runs on frozen datasets.
 
 Modes:
-- `retrieval`: retriever + relevance gate only (no LLM). Fast; compares variants on
-  hit@5, MRR, context precision/recall and gate-level refusals.
-- `full`: the whole agent (router, tools, generation). Adds router accuracy, refusal
-  accuracy, citation precision, latency and token usage. With `--judge`, an LLM judge
-  adds RAGAS-style faithfulness and answer relevancy (see `caremind.evaluation.judge`).
+- `retrieval`: retriever + relevance gate only (no LLM). Ranking metrics up to k=10.
+- `full`: the whole agent (router, tools, generation). Adds router, refusal and citation
+  metrics, latency per step and tokens; with `--judge`, RAGAS-style faithfulness and
+  answer relevancy by an LLM judge that must differ from the generator.
 
-Usage: python eval/run_eval.py --variant hybrid_rerank [--mode full] [--judge] [--limit 10]
-       python eval/run_eval.py --all-variants --mode retrieval
-       python eval/run_eval.py --variant dense --judge-existing   # judge a saved full run
+Every run writes `eval/runs/<id>/` (manifest, per-question results, summary with 95 %
+bootstrap CIs) and a row in `eval/runs/index.csv`. Results are appended per question,
+so an interrupted run resumes with `--resume <run id>`.
+
+    python eval/run_eval.py --variant dense_filters --mode retrieval
+    python eval/run_eval.py --variant dense_filters --mode full --judge --repeats 3
+    python eval/run_eval.py --resume <run id>          # continue an interrupted run
+    python eval/run_eval.py --rejudge <run id>         # judge answers left unjudged (429)
+    python eval/run_eval.py --dataset test --final ... # the single final measure on test
 """
 
 import argparse
-import json
 import logging
 import sys
 import time
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
-
-from pydantic import BaseModel
 
 from caremind.agent import build_agent
+from caremind.agent.agent import CareAgent
 from caremind.config import Settings, get_settings
-from caremind.evaluation.dataset import EvalQuestion, load_questions
+from caremind.evaluation.dataset import DATASETS, EvalQuestion, load_frozen
 from caremind.evaluation.judge import Judge
-from caremind.evaluation.metrics import (
-    Key,
-    citation_precision,
-    context_precision,
-    context_recall,
-    hit_at_k,
-    mean,
-    percentile,
-    rate,
-    reciprocal_rank,
+from caremind.evaluation.metrics import Key
+from caremind.evaluation.stats import SEED
+from caremind.evaluation.summary import (
+    RETRIEVAL_MAX_K,
+    Mode,
+    QuestionResult,
+    summarize,
+    summary_dict,
+    summary_markdown,
 )
-from caremind.generation.llm import LLMClient, get_judge_client, get_llm_client
-from caremind.indexing.embedder import Embedder, get_embedder
+from caremind.evaluation.tracking import (
+    RunManifest,
+    RunStore,
+    config_hash,
+    git_state,
+    machine_info,
+    make_run_id,
+    model_inventory,
+    public_config,
+)
+from caremind.generation.llm import get_judge_client, get_llm_client
+from caremind.indexing.embedder import get_embedder
 from caremind.retrieval.factory import VARIANTS, build_retriever, is_relevant, settings_for_variant
-from caremind.retrieval.rerank import CrossEncoderReranker, Reranker
+from caremind.retrieval.models import Retriever
+from caremind.retrieval.rerank import CrossEncoderReranker
 
-Mode = Literal["retrieval", "full"]
 ROOT = Path(__file__).resolve().parents[3]
+DATASETS_DIR = ROOT / "eval" / "datasets"
+RUNS_DIR = ROOT / "eval" / "runs"
 Progress = Callable[[str], None]
+WARMUP_QUESTION = "Comment entretenir un vêtement en laine ?"
 
 
-class QuestionResult(BaseModel):
-    id: str
-    category: str
-    variant: str
-    mode: Mode
-    should_refuse: bool
-    refused: bool
-    expected_route: str
-    route: str | None = None
-    expected_service_type: str | None = None
-    service_type: str | None = None
-    retrieved: list[Key]
-    cited: list[Key] = []
-    expected: list[Key]
-    latency_ms: float
-    input_tokens: int = 0
-    output_tokens: int = 0
-    answer: str = ""
-    faithfulness: float | None = None
-    answer_relevancy: float | None = None
-
-    @property
-    def answerable(self) -> bool:
-        return not self.should_refuse
+class SameJudgeError(ValueError):
+    """The judge must be a different model from the generator it evaluates."""
 
 
-class VariantSummary(BaseModel):
-    variant: str
-    mode: Mode
-    n: int
-    hit_at_5: float
-    mrr_at_5: float
-    context_precision: float
-    context_recall: float
-    correct_refusal_rate: float
-    false_refusal_rate: float
-    router_accuracy: float | None = None
-    service_type_accuracy: float | None = None
-    citation_precision: float | None = None
-    latency_p50_ms: float
-    latency_p95_ms: float
-    avg_tokens: float | None = None
-    faithfulness: float | None = None
-    answer_relevancy: float | None = None
-    judged: int = 0
-    cost_per_query_eur: float = 0.0  # local / free-tier models
-
-
-def summarize(variant: str, mode: Mode, results: Sequence[QuestionResult]) -> VariantSummary:
-    answerable = [r for r in results if r.answerable]
-    to_refuse = [r for r in results if r.should_refuse]
-    latencies = [r.latency_ms for r in results]
-    summary = VariantSummary(
-        variant=variant,
-        mode=mode,
-        n=len(results),
-        hit_at_5=rate([hit_at_k(r.retrieved, r.expected) for r in answerable]),
-        mrr_at_5=mean([reciprocal_rank(r.retrieved, r.expected) for r in answerable]),
-        context_precision=mean([context_precision(r.retrieved, r.expected) for r in answerable]),
-        context_recall=mean([context_recall(r.retrieved, r.expected) for r in answerable]),
-        correct_refusal_rate=rate([r.refused for r in to_refuse]),
-        false_refusal_rate=rate([r.refused for r in answerable]),
-        latency_p50_ms=percentile(latencies, 50),
-        latency_p95_ms=percentile(latencies, 95),
-    )
-    if mode == "full":
-        with_service = [r for r in results if r.expected_service_type]
-        cit = [citation_precision(r.cited, r.expected) for r in answerable]
-        summary.router_accuracy = rate([r.route == r.expected_route for r in results])
-        summary.service_type_accuracy = rate(
-            [r.service_type == r.expected_service_type for r in with_service]
+def check_judge(settings: Settings) -> None:
+    same_model = settings.judge_model.lower() == settings.llm_model.lower()
+    if same_model and settings.judge_provider == settings.llm_provider:
+        raise SameJudgeError(
+            f"Judge and generator are the same model ({settings.llm_model}): "
+            "set JUDGE_MODEL to another model."
         )
-        summary.citation_precision = mean([c for c in cit if c is not None])
-        summary.avg_tokens = mean([float(r.input_tokens + r.output_tokens) for r in results])
-        faith = [r.faithfulness for r in results if r.faithfulness is not None]
-        relevancy = [r.answer_relevancy for r in results if r.answer_relevancy is not None]
-        if relevancy:
-            summary.faithfulness = mean(faith)
-            summary.answer_relevancy = mean(relevancy)
-            summary.judged = len(relevancy)
-    return summary
-
-
-def _fmt(value: float | None, pct: bool = False) -> str:
-    if value is None or value != value:  # None or NaN
-        return "–"
-    return f"{value:.1%}" if pct else f"{value:.0f}"
-
-
-def summary_table(summaries: Sequence[VariantSummary]) -> str:
-    full = any(s.mode == "full" for s in summaries)
-    judged = any(s.judged for s in summaries)
-    headers = [
-        "Variant",
-        "Hit@5",
-        "MRR@5",
-        "Ctx precision",
-        "Ctx recall",
-        "Correct refusals",
-        "False refusals",
-    ]
-    if judged:
-        headers += ["Faithfulness", "Answer relevancy"]
-    if full:
-        headers += ["Router acc.", "Service acc.", "Citation prec.", "Avg tokens"]
-    headers += ["p50 (ms)", "p95 (ms)", "Cost/query"]
-    lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    for s in summaries:
-        row = [
-            f"`{s.variant}`",
-            _fmt(s.hit_at_5, True),
-            f"{s.mrr_at_5:.3f}",
-            _fmt(s.context_precision, True),
-            _fmt(s.context_recall, True),
-            _fmt(s.correct_refusal_rate, True),
-            _fmt(s.false_refusal_rate, True),
-        ]
-        if judged:
-            row += [_fmt(s.faithfulness, True), _fmt(s.answer_relevancy, True)]
-        if full:
-            row += [
-                _fmt(s.router_accuracy, True),
-                _fmt(s.service_type_accuracy, True),
-                _fmt(s.citation_precision, True),
-                _fmt(s.avg_tokens),
-            ]
-        row += [_fmt(s.latency_p50_ms), _fmt(s.latency_p95_ms), f"{s.cost_per_query_eur:.2f} €"]
-        lines.append("| " + " | ".join(row) + " |")
-    return "\n".join(lines)
 
 
 def load_chunk_index(path: Path) -> tuple[dict[str, Key], dict[Key, str]]:
     """From the ingestion output: chunk_id -> (doc_id, section), and key -> passage text."""
+    import json
+
     keys: dict[str, Key] = {}
     passages: dict[Key, list[str]] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -191,205 +90,308 @@ def load_chunk_index(path: Path) -> tuple[dict[str, Key], dict[Key, str]]:
     return keys, {k: "\n".join(v) for k, v in passages.items()}
 
 
-def run_retrieval(
-    questions: Sequence[EvalQuestion],
-    variant: str,
-    settings: Settings,
-    embedder: Embedder,
-    reranker: Reranker | None,
-) -> list[QuestionResult]:
-    retriever = build_retriever(settings, embedder, reranker)
-    results: list[QuestionResult] = []
-    for q in questions:
-        start = time.perf_counter()
-        chunks = [
-            c
-            for c in retriever.search(q.question, settings.top_k).chunks
-            if is_relevant(c, settings)
-        ]
-        results.append(
-            QuestionResult(
-                id=q.id,
-                category=q.category,
-                variant=variant,
-                mode="retrieval",
-                should_refuse=q.should_refuse,
-                refused=not chunks,
-                expected_route=q.expected_route,
-                retrieved=[(c.doc_id, c.section) for c in chunks],
-                expected=[s.key for s in q.expected_sources],
-                latency_ms=(time.perf_counter() - start) * 1000,
-            )
-        )
-    return results
+def _base_result(q: EvalQuestion, variant: str, mode: Mode, repeat: int) -> dict[str, object]:
+    return {
+        "id": q.id,
+        "category": q.category,
+        "language": q.language,
+        "variant": variant,
+        "mode": mode,
+        "repeat": repeat,
+        "should_refuse": q.should_refuse,
+        "expected_route": q.expected_route,
+        "expected_service_type": q.expected_service_type,
+        "expected": [s.key for s in q.expected_sources],
+    }
 
 
-def run_full(
-    questions: Sequence[EvalQuestion],
-    variant: str,
-    settings: Settings,
-    embedder: Embedder,
-    reranker: Reranker | None,
-    llm: LLMClient,
+def run_retrieval_question(
+    q: EvalQuestion, retriever: Retriever, settings: Settings, variant: str, repeat: int
+) -> QuestionResult:
+    """Top-10 ranking (for Recall@k) and the refusal gate on the top-k actually used."""
+    start = time.perf_counter()
+    result = retriever.search(q.question, max(RETRIEVAL_MAX_K, settings.top_k))
+    latency = (time.perf_counter() - start) * 1000
+    kept = [c for c in result.chunks if is_relevant(c, settings)]
+    refused = not any(is_relevant(c, settings) for c in result.chunks[: settings.top_k])
+    return QuestionResult.model_validate(
+        {
+            **_base_result(q, variant, "retrieval", repeat),
+            "refused": refused,
+            "retrieved": [(c.doc_id, c.section) for c in kept],
+            "retrieved_scores": [round(c.score, 4) for c in kept],
+            "latency_ms": latency,
+            "step_latency_ms": {"retrieve": latency},
+        }
+    )
+
+
+def run_full_question(
+    q: EvalQuestion,
+    agent: CareAgent,
     chunk_keys: dict[str, Key],
-    progress: Progress,
-) -> list[QuestionResult]:
-    agent = build_agent(build_retriever(settings, embedder, reranker), llm, settings)
-    results: list[QuestionResult] = []
-    for i, q in enumerate(questions, start=1):
-        start = time.perf_counter()
-        answer = agent.ask(q.question, city=q.city)
-        latency = (time.perf_counter() - start) * 1000
-        route_step = next((s for s in answer.trace if s.name == "route"), None)
-        search_step = next((s for s in answer.trace if s.name == "tool:rag_search"), None)
-        chunk_ids = search_step.details.get("chunk_ids", []) if search_step else []
-        results.append(
-            QuestionResult(
-                id=q.id,
-                category=q.category,
-                variant=variant,
-                mode="full",
-                should_refuse=q.should_refuse,
-                refused=answer.refused,
-                expected_route=q.expected_route,
-                route=answer.route,
-                expected_service_type=q.expected_service_type,
-                service_type=route_step.details.get("service_type") if route_step else None,
-                retrieved=[chunk_keys[c] for c in chunk_ids if c in chunk_keys],
-                cited=[(c.doc_id, c.section) for c in answer.citations],
-                expected=[s.key for s in q.expected_sources],
-                latency_ms=latency,
-                input_tokens=sum(s.input_tokens or 0 for s in answer.trace),
-                output_tokens=sum(s.output_tokens or 0 for s in answer.trace),
-                answer=answer.answer,
-            )
-        )
-        progress(
-            f"[{variant}] {i}/{len(questions)} {q.id} route={answer.route} "
-            f"refused={answer.refused} {latency:.0f} ms"
-        )
-    return results
+    variant: str,
+    repeat: int,
+) -> QuestionResult:
+    start = time.perf_counter()
+    answer = agent.ask(q.question, city=q.city)
+    latency = (time.perf_counter() - start) * 1000
+    steps = {s.name: s for s in answer.trace}
+    step_latency: dict[str, float] = {}
+    for s in answer.trace:
+        step_latency[s.name] = step_latency.get(s.name, 0.0) + s.latency_ms
+    route_step, search_step, gen_step = (
+        steps.get("route"),
+        steps.get("tool:rag_search"),
+        steps.get("generate"),
+    )
+    chunk_ids = search_step.details.get("chunk_ids", []) if search_step else []
+    return QuestionResult.model_validate(
+        {
+            **_base_result(q, variant, "full", repeat),
+            "refused": answer.refused,
+            "route": answer.route,
+            "service_type": route_step.details.get("service_type") if route_step else None,
+            "retrieved": [chunk_keys[c] for c in chunk_ids if c in chunk_keys],
+            "retrieved_scores": search_step.details.get("chunk_scores", []) if search_step else [],
+            "cited": [(c.doc_id, c.section) for c in answer.citations],
+            "raw_citations": gen_step.details.get("raw_citations", []) if gen_step else [],
+            "n_sources": gen_step.details.get("n_sources", 0) if gen_step else 0,
+            "latency_ms": latency,
+            "step_latency_ms": step_latency,
+            "input_tokens": sum(s.input_tokens or 0 for s in answer.trace),
+            "output_tokens": sum(s.output_tokens or 0 for s in answer.trace),
+            "answer": answer.answer,
+        }
+    )
 
 
-def judge_results(
-    results: Sequence[QuestionResult],
-    questions: Sequence[EvalQuestion],
-    judge: Judge,
+def judge_result(
+    r: QuestionResult, question: str, judge: Judge, passages: dict[Key, str]
+) -> QuestionResult:
+    contexts = [passages[k] for k in dict.fromkeys(r.retrieved) if k in passages]
+    scores = judge.score(question, r.answer, contexts)
+    return r.model_copy(
+        update={
+            "faithfulness": scores.faithfulness,
+            "answer_relevancy": scores.answer_relevancy,
+            "judge_claims": scores.n_claims,
+            "error": None,
+        }
+    )
+
+
+def _maybe_judge(
+    r: QuestionResult,
+    q: EvalQuestion,
+    judge: Judge | None,
     passages: dict[Key, str],
-    progress: Progress,
-) -> list[QuestionResult]:
-    """Add faithfulness / answer relevancy to answered (non-refused) results."""
-    by_id = {q.id: q for q in questions}
-    judged: list[QuestionResult] = []
-    for i, r in enumerate(results, start=1):
-        if r.refused or r.route == "off_topic" or not r.answer or r.id not in by_id:
-            judged.append(r)
-            continue
-        contexts = [passages[k] for k in dict.fromkeys(r.retrieved) if k in passages]
-        try:
-            scores = judge.score(by_id[r.id].question, r.answer, contexts)
-        except Exception as exc:  # one failed judgement must not lose the whole run
-            progress(f"[judge] {r.id} failed: {exc}")
-            judged.append(r)
-            continue
-        judged.append(
-            r.model_copy(
-                update={
-                    "faithfulness": scores.faithfulness,
-                    "answer_relevancy": scores.answer_relevancy,
-                }
-            )
-        )
-        progress(
-            f"[judge] {i}/{len(results)} {r.id} faithfulness={scores.faithfulness} "
-            f"relevancy={scores.answer_relevancy:.3f}"
-        )
-    return judged
+    say: Progress,
+) -> QuestionResult:
+    if judge is None or not r.needs_judge:
+        return r
+    try:
+        return judge_result(r, q.question, judge, passages)
+    except Exception as exc:  # one failed judgement must not lose the run (--rejudge)
+        say(f"[judge] {r.id}#{r.repeat} failed: {exc}")
+        return r.model_copy(update={"error": f"judge: {exc}"})
 
 
-def write_results(path: Path, results: Sequence[QuestionResult]) -> None:
-    with path.open("w", encoding="utf-8") as f:
-        for r in results:
-            f.write(r.model_dump_json() + "\n")
-
-
-def load_results(path: Path) -> list[QuestionResult]:
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [QuestionResult.model_validate_json(line) for line in lines if line.strip()]
+def finalize(store: RunStore, manifest: RunManifest, settings: Settings) -> str:
+    """Summary files and index row from the stored per-question results."""
+    results = [QuestionResult.model_validate(row) for row in store.read_rows()]
+    mode: Mode = "full" if manifest.mode == "full" else "retrieval"
+    summary = summarize(results, mode, settings.top_k, seed=manifest.seed)
+    judged = sum(1 for r in results if r.answer_relevancy is not None)
+    context = (
+        f"Run `{manifest.run_id}` — dataset `{manifest.dataset}` "
+        f"({manifest.n_questions} questions, sha256 {manifest.dataset_sha256[:12]}), "
+        f"variant `{manifest.variant}`, mode `{manifest.mode}`, {manifest.repeats} repeat(s), "
+        f"commit `{(manifest.git.commit or '?')[:8]}`"
+        f"{' (dirty)' if manifest.git.dirty else ''}. "
+        f"Generator `{settings.llm_model}`; {judged} judged answers. "
+        "CIs: 95 % percentile bootstrap over questions (1,000 resamples)."
+    )
+    markdown = summary_markdown(
+        f"Evaluation — {manifest.run_id}", summary, manifest.repeats, context
+    )
+    store.write_summary(
+        {
+            "run_id": manifest.run_id,
+            "dataset": manifest.dataset,
+            "mode": manifest.mode,
+            "variant": manifest.variant,
+            "repeats": manifest.repeats,
+            "n_results": len(results),
+            "judged": judged,
+            "metrics": summary_dict(summary),
+        },
+        markdown,
+    )
+    value = {name: m.value for name, m in summary.items()}
+    store.update_index(
+        {
+            "run_id": manifest.run_id,
+            "created_at": manifest.created_at,
+            "dataset": manifest.dataset,
+            "mode": manifest.mode,
+            "variant": manifest.variant,
+            "n_questions": manifest.n_questions,
+            "repeats": manifest.repeats,
+            "commit": (manifest.git.commit or "")[:8],
+            "dirty": manifest.git.dirty,
+            "hit_at_5": value.get("hit_at_5"),
+            "mrr": value.get("mrr"),
+            "ndcg_at_5": value.get("ndcg_at_5"),
+            "refusal_f1": value.get("refusal_f1"),
+            "false_refusal_rate": value.get("false_refusal_rate"),
+            "faithfulness": value.get("faithfulness"),
+            "answer_relevancy": value.get("answer_relevancy"),
+            "latency_p50_ms": value.get("latency_p50_ms"),
+        }
+    )
+    return markdown
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--variant", choices=list(VARIANTS), default="hybrid_rerank_filters")
-    parser.add_argument("--all-variants", action="store_true")
-    parser.add_argument("--mode", choices=["retrieval", "full"], default="retrieval")
-    parser.add_argument("--limit", type=int, default=None)
-    parser.add_argument("--questions", type=Path, default=ROOT / "eval" / "questions.jsonl")
-    parser.add_argument("--out", type=Path, default=ROOT / "eval" / "results")
-    parser.add_argument("--judge", action="store_true", help="full mode: add LLM-judge metrics")
+    parser.add_argument("--dataset", choices=DATASETS, default="dev")
     parser.add_argument(
-        "--judge-existing",
-        action="store_true",
-        help="judge saved full-mode results instead of running the agent again",
+        "--final", action="store_true", help="required to run on the test set (used once)"
     )
+    parser.add_argument("--variant", choices=list(VARIANTS), default="dense_filters")
+    parser.add_argument("--mode", choices=["retrieval", "full"], default="retrieval")
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--judge", action="store_true", help="full mode: LLM-judge metrics")
+    parser.add_argument("--limit", type=int, default=None, help="smoke test on N questions")
+    parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--resume", metavar="RUN_ID", help="continue an interrupted run")
+    parser.add_argument("--rejudge", metavar="RUN_ID", help="judge unjudged answers of a run")
+    parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     logging.basicConfig(level=logging.WARNING)
 
-    mode: Mode = "full" if args.judge_existing else args.mode
-    use_judge = args.judge or args.judge_existing
-    questions = load_questions(args.questions)[: args.limit]
-    variants = list(VARIANTS) if args.all_variants else [args.variant]
+    def say(msg: str) -> None:
+        print(msg, flush=True)
+
     base = get_settings()
-    embedder = get_embedder(base)
-    reranker = CrossEncoderReranker(
-        base.reranker_model, device=base.reranker_device, batch_size=base.reranker_batch_size
-    )
-    llm = get_llm_client(base) if mode == "full" and not args.judge_existing else None
-    chunk_keys, passages = load_chunk_index(base.data_dir / "processed" / "chunks.jsonl")
-    args.out.mkdir(parents=True, exist_ok=True)
+    existing = args.resume or args.rejudge
+    if existing:
+        store = RunStore(args.runs_dir, existing)
+        manifest = store.read_manifest()
+        settings = settings_for_variant(base, manifest.variant)
+        if config_hash(public_config(settings)) != manifest.config_sha256:
+            raise SystemExit(
+                f"The configuration changed since run {existing} started; start a new run."
+            )
+        questions, digest = load_frozen(DATASETS_DIR, manifest.dataset)
+        if digest != manifest.dataset_sha256:
+            raise SystemExit(f"Dataset {manifest.dataset} changed since run {existing}.")
+        questions = questions[: manifest.n_questions]
+        use_judge = bool(args.rejudge) or "judge" in manifest.models
+    else:
+        if args.dataset == "test" and not args.final:
+            raise SystemExit("The test set is used once, for the final configuration: add --final.")
+        questions, digest = load_frozen(DATASETS_DIR, args.dataset)
+        questions = questions[: args.limit]
+        settings = settings_for_variant(base, args.variant)
+        use_judge = args.judge and args.mode == "full"
+        created = datetime.now(UTC)
+        cfg = public_config(settings)
+        cfg_hash = config_hash(cfg)
+        run_id = make_run_id(created, args.dataset, args.variant, cfg_hash)
+        store = RunStore(args.runs_dir, run_id)
+        manifest = RunManifest(
+            run_id=run_id,
+            created_at=created.isoformat(timespec="seconds"),
+            dataset=args.dataset,
+            dataset_sha256=digest,
+            n_questions=len(questions),
+            mode=args.mode,
+            variant=args.variant,
+            repeats=args.repeats,
+            seed=args.seed,
+            git=git_state(ROOT),
+            config=cfg,
+            config_sha256=cfg_hash,
+            models=model_inventory(settings, judge=use_judge, generator=args.mode == "full"),
+            machine=machine_info(),
+            command=["run_eval.py", *(argv if argv is not None else sys.argv[1:])],
+        )
+        store.write_manifest(manifest)
+        say(f"Run {run_id} -> {store.dir}")
+
+    if use_judge:
+        check_judge(settings)
+    embedder = get_embedder(settings)
+    chunk_keys, passages = load_chunk_index(settings.data_dir / "processed" / "chunks.jsonl")
     judge = (
         Judge(
-            get_judge_client(base),
+            get_judge_client(settings),
             embedder,
-            base.judge_model,
-            cache_path=args.out / "judge_cache.jsonl",
+            settings.judge_model,
+            cache_path=args.runs_dir / "judge_cache.jsonl",
         )
         if use_judge
         else None
     )
+    by_id = {q.id: q for q in questions}
 
-    def say(msg: str) -> None:
-        print(msg, flush=True)
-
-    summaries: list[VariantSummary] = []
-    for variant in variants:
-        settings = settings_for_variant(base, variant)
-        if args.judge_existing:
-            results = load_results(args.out / f"full_{variant}.jsonl")
-        elif mode == "full":
-            assert llm is not None
-            results = run_full(
-                questions, variant, settings, embedder, reranker, llm, chunk_keys, say
+    if args.rejudge:
+        rows = [QuestionResult.model_validate(r) for r in store.read_rows()]
+        pending = sum(r.needs_judge for r in rows)
+        say(f"{pending} answers to judge")
+        rows = [_maybe_judge(r, by_id[r.id], judge, passages, say) for r in rows]
+        store.rewrite_rows(rows)
+    else:
+        reranker = (
+            CrossEncoderReranker(
+                settings.reranker_model,
+                device=settings.reranker_device,
+                batch_size=settings.reranker_batch_size,
             )
+            if settings.use_rerank
+            else None
+        )
+        retriever = build_retriever(settings, embedder, reranker)
+        agent = (
+            build_agent(retriever, get_llm_client(settings), settings)
+            if manifest.mode == "full"
+            else None
+        )
+        # Warm-up (not measured): loads the models so the first latency is not a cold start.
+        if agent is not None:
+            agent.ask(WARMUP_QUESTION)
         else:
-            results = run_retrieval(questions, variant, settings, embedder, reranker)
-        if judge is not None:
-            results = judge_results(results, questions, judge, passages, say)
-        write_results(args.out / f"{mode}_{variant}.jsonl", results)
-        summary = summarize(variant, mode, results)
-        summaries.append(summary)
-        say(summary_table([summary]))
+            retriever.search(WARMUP_QUESTION, 1)
+        done = {(row["id"], row["repeat"]) for row in store.read_rows()}
+        total = manifest.repeats * len(questions)
+        count = len(done)
+        for repeat in range(manifest.repeats):
+            for q in questions:
+                if (q.id, repeat) in done:
+                    continue
+                if agent is not None:
+                    result = run_full_question(q, agent, chunk_keys, manifest.variant, repeat)
+                else:
+                    result = run_retrieval_question(
+                        q, retriever, settings, manifest.variant, repeat
+                    )
+                result = _maybe_judge(result, q, judge, passages, say)
+                store.append(result)
+                count += 1
+                say(
+                    f"[{count}/{total}] r{repeat} {q.id} route={result.route} "
+                    f"refused={result.refused} {result.latency_ms:.0f} ms"
+                    + (
+                        f" faith={result.faithfulness}"
+                        if result.answer_relevancy is not None
+                        else ""
+                    )
+                )
 
-    table = summary_table(summaries)
-    judge_note = f", judge `{base.judge_model}` ({base.judge_provider})" if use_judge else ""
-    header = (
-        f"# Evaluation — mode `{mode}`\n\n{len(questions)} questions, "
-        f"LLM `{base.llm_model}` ({base.llm_provider}), embeddings `{base.embedding_model}`, "
-        f"reranker `{base.reranker_model}`, top-k {base.top_k}{judge_note}.\n\n"
-    )
-    name = f"{mode}_summary.md" if args.all_variants else f"{mode}_{variants[0]}.md"
-    (args.out / name).write_text(header + table + "\n", encoding="utf-8")
-    say(f"\n{table}\n\nWritten to {args.out / name}")
+    say("\n" + finalize(store, manifest, settings))
+    say(f"Written to {store.dir}")

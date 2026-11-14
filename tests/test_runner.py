@@ -1,66 +1,66 @@
 import pytest
 
-from caremind.evaluation.runner import QuestionResult, summarize, summary_table
+from caremind.agent import build_agent
+from caremind.config import Settings
+from caremind.evaluation.dataset import EvalQuestion
+from caremind.evaluation.runner import (
+    SameJudgeError,
+    check_judge,
+    run_full_question,
+    run_retrieval_question,
+)
+from tests.conftest import FakeRetriever, ScriptedLLM, make_chunk
 
-A, B, C = ("a", "s"), ("b", "s"), ("c", "s")
-
-
-def _result(**kw: object) -> QuestionResult:
-    data: dict[str, object] = {
-        "id": "q",
+SETTINGS = Settings(_env_file=None, min_score=0.5)
+QUESTION = EvalQuestion.model_validate(
+    {
+        "id": "care-1",
         "category": "care",
-        "variant": "v",
-        "mode": "full",
-        "should_refuse": False,
-        "refused": False,
+        "language": "fr",
+        "question": "Comment laver la laine ?",
         "expected_route": "care",
-        "route": "care",
-        "retrieved": [A],
-        "expected": [A],
-        "latency_ms": 100.0,
+        "should_refuse": False,
+        "expected_sources": [{"doc_id": "doc", "section": "Section 1"}],
+        "reference_answer": "x",
     }
-    data.update(kw)
-    return QuestionResult.model_validate(data)
+)
 
 
-def test_summarize_full_mode() -> None:
-    results = [
-        _result(retrieved=[A, B], cited=[A], input_tokens=900, output_tokens=100),
-        _result(retrieved=[C, A], cited=[C], latency_ms=300.0),
-        _result(
-            should_refuse=True,
-            refused=True,
-            expected=[],
-            retrieved=[],
-            expected_route="off_topic",
-            route="off_topic",
-        ),
-        _result(
-            category="damage",
-            expected_route="repair",
-            route="care",
-            expected_service_type="repair",
-            service_type="cobbler",
-            retrieved=[B],
-        ),
-    ]
-    s = summarize("v", "full", results)
-    assert s.n == 4
-    assert s.hit_at_5 == pytest.approx(2 / 3)
-    assert s.mrr_at_5 == pytest.approx((1 + 0.5 + 0) / 3)
-    assert s.correct_refusal_rate == 1.0
-    assert s.false_refusal_rate == 0.0
-    assert s.router_accuracy == 0.75
-    assert s.service_type_accuracy == 0.0
-    assert s.citation_precision == 0.5
-    assert s.latency_p50_ms == 100.0
-    assert s.avg_tokens == 250.0
+def test_judge_must_differ_from_generator() -> None:
+    check_judge(SETTINGS)  # defaults: qwen2.5 generator, gpt-oss judge
+    same = Settings(
+        _env_file=None, judge_provider="ollama", judge_model="qwen2.5:7b", llm_model="qwen2.5:7b"
+    )
+    with pytest.raises(SameJudgeError):
+        check_judge(same)
 
 
-def test_summarize_retrieval_mode_has_no_llm_metrics() -> None:
-    s = summarize("dense", "retrieval", [_result(mode="retrieval", route=None)])
-    assert s.router_accuracy is None
-    assert s.avg_tokens is None
-    table = summary_table([s])
-    assert "Router acc." not in table
-    assert "| `dense` | 100.0% | 1.000 |" in table
+def test_retrieval_question_ranks_to_10_and_gates_on_top_k() -> None:
+    chunks = [make_chunk(i, score=0.9 - i * 0.05, dense_score=0.9 - i * 0.05) for i in range(1, 12)]
+    r = run_retrieval_question(QUESTION, FakeRetriever(chunks), SETTINGS, "dense", repeat=2)
+    assert r.repeat == 2
+    assert not r.refused
+    assert r.retrieved[0] == ("doc", "Section 1")
+    assert len(r.retrieved) == 8  # 10 retrieved, two below min_score 0.5
+    assert r.retrieved_scores[0] == pytest.approx(0.85)
+
+
+def test_retrieval_question_refuses_when_top_k_is_irrelevant() -> None:
+    chunks = [make_chunk(1, score=0.2, dense_score=0.2)]
+    r = run_retrieval_question(QUESTION, FakeRetriever(chunks), SETTINGS, "dense", repeat=0)
+    assert r.refused
+
+
+def test_full_question_records_steps_citations_and_tokens() -> None:
+    llm = ScriptedLLM('{"route": "care"}', "Lavez à 30 °C [1][4].")
+    agent = build_agent(FakeRetriever([make_chunk(1, dense_score=0.9)]), llm, SETTINGS)
+    r = run_full_question(QUESTION, agent, {"doc#1": ("doc", "Section 1")}, "dense", repeat=0)
+    assert r.route == "care"
+    assert r.retrieved == [("doc", "Section 1")]
+    assert r.cited == [("doc", "Section 1")]
+    assert r.raw_citations == [1, 4]
+    assert r.n_sources == 1
+    assert set(r.step_latency_ms) == {"route", "tool:rag_search", "generate"}
+    assert r.input_tokens == 150
+    assert r.output_tokens == 30
+    assert r.needs_judge

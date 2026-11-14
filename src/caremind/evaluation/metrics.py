@@ -66,3 +66,42 @@ def mean(values: Sequence[float]) -> float:
 
 def rate(flags: Sequence[bool]) -> float:
     return sum(flags) / len(flags) if flags else math.nan
+
+
+def recall_at_k(retrieved: Sequence[Key], expected: Sequence[Key], k: int) -> float:
+    """Share of the (distinct) expected sources found in the top k."""
+    targets = set(expected)
+    if not targets:
+        return 1.0
+    return len(targets & set(retrieved[:k])) / len(targets)
+
+
+def ndcg_at_k(retrieved: Sequence[Key], expected: Sequence[Key], k: int = 5) -> float:
+    """Binary-relevance nDCG@k; a source counts once even if several chunks match it."""
+    targets = set(expected)
+    if not targets:
+        return 0.0
+    seen: set[Key] = set()
+    dcg = 0.0
+    for rank, key in enumerate(retrieved[:k], start=1):
+        if key in targets and key not in seen:
+            seen.add(key)
+            dcg += 1.0 / math.log2(rank + 1)
+    ideal = sum(1.0 / math.log2(rank + 1) for rank in range(1, min(len(targets), k) + 1))
+    return dcg / ideal
+
+
+def precision_recall_f1(
+    predicted: Sequence[bool], actual: Sequence[bool]
+) -> tuple[float, float, float]:
+    """For the positive class (here: "the question must be refused"). NaN when undefined."""
+    tp = sum(p and a for p, a in zip(predicted, actual, strict=True))
+    fp = sum(p and not a for p, a in zip(predicted, actual, strict=True))
+    fn = sum(a and not p for p, a in zip(predicted, actual, strict=True))
+    precision = tp / (tp + fp) if tp + fp else math.nan
+    recall = tp / (tp + fn) if tp + fn else math.nan
+    if math.isnan(precision) or math.isnan(recall) or precision + recall == 0:
+        f1 = 0.0 if tp + fp + fn else math.nan
+    else:
+        f1 = 2 * precision * recall / (precision + recall)
+    return precision, recall, f1

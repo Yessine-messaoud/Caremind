@@ -40,6 +40,7 @@ def retrieve_step(
         chunks = [c for c in result.chunks if is_relevant(c, settings)]
         step.details.update(result.details)
         step.details["chunk_ids"] = [c.chunk_id for c in chunks]
+        step.details["chunk_scores"] = [round(c.score, 4) for c in chunks]
         step.details["scores"] = [round(c.score, 4) for c in result.chunks]
         step.details["below_min_score"] = len(result.chunks) - len(chunks)
     return chunks
@@ -67,6 +68,9 @@ def generate_step(
             step.details["model"] = generated.llm.model
         step.details["language"] = generated.language
         step.details["cited"] = [c.number for c in generated.citations]
+        step.details["raw_citations"] = generated.raw_citations
+        step.details["n_sources"] = generated.n_sources
+        step.details["refused"] = generated.refused
     return generated
 
 

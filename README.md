@@ -61,7 +61,7 @@ flowchart LR
 | Agent | Router + `rag_search`, `find_provider`, `read_label` (photo → composition → filters + cited source) |
 | Vision | `qwen2.5vl:3b` via Ollama, JSON-schema output mapped to the vocabulary and `care_symbols.json` |
 | API | FastAPI: `POST /ask`, `POST /ingest`, `GET /health` |
-| Evaluation | `eval/run_eval.py`: retrieval and full modes, LLM judge with disk cache |
+| Evaluation | Frozen dev/test sets, traced runs (`eval/runs/`), bootstrap CIs, paired comparisons, judge validation — see [`eval/README.md`](eval/README.md) |
 
 ## Knowledge base
 
@@ -74,7 +74,7 @@ flowchart LR
 
 ## Results
 
-Evaluation set: [`eval/questions.jsonl`](eval/questions.jsonl), **80 hand-labelled questions**
+Evaluation set: [`eval/datasets/dev.jsonl`](eval/datasets/dev.jsonl), **80 hand-labelled questions**
 (39 care, 10 care labels, 17 damage/repair, 7 in-domain but unanswerable, 7 off-topic;
 62 FR / 18 EN), each with the expected route, refusal flag, service type and
 `(doc_id, section)` sources. A test checks that every expected source exists in the index.
@@ -118,7 +118,7 @@ label question is misrouted as off-topic.
 
 *Correct refusals* is measured on the 14 off-topic and unanswerable questions; *false refusals*
 on the 66 answerable ones. Cost per query is 0 € (local LLM); about 1,350 tokens per query.
-Full tables: [`eval/results/`](eval/results/).
+Full tables: [`eval/results/`](eval/results/) (historical runs, before the R1 protocol; new runs live in `eval/runs/`).
 
 **What the numbers say**
 
@@ -187,8 +187,9 @@ Response: `{answer, citations[], providers[], route, refused, trace[]}`.
 ```bash
 uv run pytest                        # unit + integration (uses a separate caremind_test DB)
 uv run ruff check . && uv run mypy
-uv run python eval/run_eval.py --all-variants --mode retrieval
-uv run python eval/run_eval.py --variant dense_filters --mode full --judge
+uv run python eval/run_eval.py --variant dense_filters --mode retrieval
+uv run python eval/run_eval.py --variant dense_filters --mode full --judge --repeats 3
+uv run python eval/compare_runs.py <run A> <run B>
 uv run python eval/make_label_images.py && uv run python eval/run_label_eval.py
 ```
 
