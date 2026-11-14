@@ -45,6 +45,7 @@ INDEX_COLUMNS = (
     "latency_p50_ms",
 )
 SECRET_FIELDS = ("groq_api_key",)
+RESULT_AFFECTING = ("src/", "data/", "eval/datasets/", "pyproject.toml", "uv.lock")
 
 
 class GitState(BaseModel):
@@ -106,7 +107,13 @@ def git_state(repo: Path, ignore_prefixes: Iterable[str] = ("eval/runs/",)) -> G
     except (OSError, subprocess.CalledProcessError):
         return GitState(commit=None, dirty=None)
     prefixes = tuple(ignore_prefixes)
-    changed = [line[3:] for line in status if not line[3:].startswith(prefixes)]
+    changed = [
+        line[3:]
+        for line in status
+        if not line[3:].startswith(prefixes)
+        # Untracked files only matter where they can change results.
+        and (not line.startswith("??") or line[3:].startswith(RESULT_AFFECTING))
+    ]
     return GitState(commit=commit, dirty=bool(changed))
 
 
