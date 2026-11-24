@@ -37,6 +37,14 @@ SYMBOLS_LABEL: dict[Language, str] = {
     "fr": "Symboles d'entretien (détectés automatiquement, à vérifier sur l'étiquette)",
     "en": "Care symbols (detected automatically, check them on the label)",
 }
+# The garment's own label is more specific than the general material sheets: without this
+# line the LLM mixed them (e.g. "limit bleach" from the cotton sheet on a "do not bleach" label).
+LABEL_PRECEDENCE: dict[Language, str] = {
+    "fr": "Ces consignes sont celles de l'étiquette du vêtement : elles priment sur les "
+    "conseils généraux des fiches matières en cas de désaccord.",
+    "en": "These are the garment's own label instructions: they take precedence over the "
+    "general material sheets when they disagree.",
+}
 
 
 class CareSymbol(BaseModel):
@@ -290,6 +298,7 @@ def label_chunk(
         lines += [
             f"- {known_symbols[c].name} : {known_symbols[c].meaning}" for c in reading.symbols
         ]
+        lines.append(LABEL_PRECEDENCE[language])
     return RetrievedChunk(
         chunk_id=f"{LABEL_DOC_ID}#1",
         doc_id=LABEL_DOC_ID,

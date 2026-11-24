@@ -122,6 +122,7 @@ def test_label_query_and_chunk() -> None:
     assert SYMBOLS["wash_hand"].meaning in chunk.content
     assert SYMBOLS["iron_no"].meaning in chunk.content
     assert "à vérifier sur l'étiquette" in chunk.content
+    assert "priment sur les conseils généraux" in chunk.content
     assert chunk.material == ["wool", "nylon"]
 
 
