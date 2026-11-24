@@ -1,0 +1,28 @@
+{
+  "name": "y11s_640",
+  "date": "2026-11-24T14:11:06+00:00",
+  "commit": "02c7e2c",
+  "dataset": "data\\label_symbols\\data.yaml",
+  "dataset_hash": "2f80b04469bd",
+  "base_model": "yolo11s.pt",
+  "imgsz": 640,
+  "epochs": 100,
+  "batch": 16,
+  "seed": 0,
+  "augmentation": {
+    "fliplr": 0.0,
+    "flipud": 0.0,
+    "degrees": 10.0,
+    "shear": 2.0,
+    "perspective": 0.0005,
+    "translate": 0.1,
+    "scale": 0.5,
+    "hsv_h": 0.015,
+    "hsv_s": 0.5,
+    "hsv_v": 0.4,
+    "mosaic": 1.0,
+    "mixup": 0.0,
+    "erasing": 0.0
+  },
+  "weights": "C:\\Users\\LOQ\\Desktop\\recherche\\RAG\\models\\label_detector\\y11s_640\\weights\\best.pt"
+}

@@ -32,9 +32,28 @@ demo = [
 bench = [
     "matplotlib>=3.8",
 ]
+# Care-label symbol detector training (heavy: torch CUDA + ultralytics).
+vision-train = [
+    "ultralytics>=8.3",
+    "torch>=2.4",
+    "torchvision>=0.19",
+]
 
+# CUDA 13.0 wheels on Windows/Linux (RTX GPU for training and reranking), CPU on macOS.
 [tool.uv.sources]
-torch = [{ index = "pytorch-cpu" }]
+torch = [
+    { index = "pytorch-cu130", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'darwin'" },
+]
+torchvision = [
+    { index = "pytorch-cu130", marker = "sys_platform != 'darwin'" },
+    { index = "pytorch-cpu", marker = "sys_platform == 'darwin'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
@@ -73,7 +92,7 @@ files = ["src/caremind", "tests", "eval", "app"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pgvector.*", "sentence_transformers.*"]
+module = ["pgvector.*", "sentence_transformers.*", "ultralytics.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

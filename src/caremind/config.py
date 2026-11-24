@@ -47,10 +47,15 @@ class Settings(BaseSettings):
     vision_keep_alive: str = "2m"
     max_image_bytes: int = Field(default=8_000_000, gt=0)
     # Use the care symbols read on the photo in the answer. Off by default: qwen2.5vl:3b
-    # reads compositions well (94-100 %) but symbols poorly (~45 % precision, see
-    # eval/results/), and a misread symbol (e.g. "bleach" instead of "do not bleach") is
-    # harmful advice. Symbols are still read and traced.
+    # alone reads symbols poorly (~45 % precision). Turn it on with the detector below
+    # (~83 % precision on real photos, eval/results/label_detector/RESULTS.md); the answer
+    # source then flags the symbols as automatic, to check on the label.
     vision_use_symbols: bool = False
+    # Trained care-symbol detector (YOLO weights, extra `vision-train`). When set, symbols
+    # come from the detector and the composition from the vision model.
+    vision_symbol_detector: Path | None = None
+    vision_detector_min_confidence: float = Field(default=0.5, ge=0, le=1)
+    vision_detector_imgsz: int = Field(default=640, gt=0)
 
     # Evaluation judge (RAGAS-style faithfulness / answer relevancy)
     judge_provider: LLMProvider = "groq"

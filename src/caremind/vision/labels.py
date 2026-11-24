@@ -31,7 +31,12 @@ LABEL_SECTION: dict[Language, str] = {
     "en": "Composition and symbols read",
 }
 COMPOSITION_LABEL: dict[Language, str] = {"fr": "Composition", "en": "Composition"}
-SYMBOLS_LABEL: dict[Language, str] = {"fr": "Symboles d'entretien", "en": "Care symbols"}
+# Symbols are read automatically (~80 % precision on real photos): the answer must tell the
+# user to check them on the label.
+SYMBOLS_LABEL: dict[Language, str] = {
+    "fr": "Symboles d'entretien (détectés automatiquement, à vérifier sur l'étiquette)",
+    "en": "Care symbols (detected automatically, check them on the label)",
+}
 
 
 class CareSymbol(BaseModel):

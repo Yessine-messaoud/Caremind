@@ -173,7 +173,26 @@ class OllamaLabelReader:
         )
 
 
-def get_label_reader(settings: Settings) -> OllamaLabelReader:
+def get_label_reader(settings: Settings) -> LabelReader:
+    text_reader = get_text_label_reader(settings)
+    if settings.vision_symbol_detector is None:
+        return text_reader
+    from caremind.vision.detector import HybridLabelReader, YoloSymbolDetector
+
+    detector = YoloSymbolDetector(
+        settings.vision_symbol_detector, imgsz=settings.vision_detector_imgsz
+    )
+    return HybridLabelReader(
+        detector,
+        text_reader.symbols,
+        text_reader=text_reader,
+        min_confidence=settings.vision_detector_min_confidence,
+        max_image_bytes=settings.max_image_bytes,
+        model_name=settings.vision_symbol_detector.parent.parent.name,
+    )
+
+
+def get_text_label_reader(settings: Settings) -> OllamaLabelReader:
     return OllamaLabelReader(
         model=settings.vision_model,
         symbols=load_care_symbols(settings.care_symbols_path),

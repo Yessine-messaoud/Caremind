@@ -38,3 +38,11 @@ api_key.txt
 eval/results/**/judge_cache.jsonl
 eval/runs/judge_cache.jsonl
 eval/runs/cache/
+
+# Care-symbol detector: prepared dataset, weights, Ultralytics runs
+data/label_symbols/
+*.pt
+runs/
+
+# Raw symbol datasets (Roboflow exports, re-downloadable) and web photos (third-party copyright)
+ressources/
