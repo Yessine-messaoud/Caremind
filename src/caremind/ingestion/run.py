@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from caremind.config import Settings, get_settings
+from caremind.config import KBCorpus, Settings, get_settings
 from caremind.db.seed import seed_providers
 from caremind.indexing.embedder import Embedder, get_embedder
 from caremind.indexing.indexer import index_chunks
@@ -30,8 +30,19 @@ class IngestReport(BaseModel):
     providers: int | None = None
 
 
-def load_documents(data_dir: Path) -> list[SourceDocument]:
-    docs = load_markdown_dir(data_dir / "materials", root=data_dir.parent)
+def load_documents(data_dir: Path, corpus: KBCorpus = "synthetic") -> list[SourceDocument]:
+    """Load the knowledge base. `corpus` picks the written material sheets, the collected
+    real sources (data/sources/docs, see scripts/collect_sources.py) or both."""
+    docs: list[SourceDocument] = []
+    if corpus in ("synthetic", "both"):
+        docs += load_markdown_dir(data_dir / "materials", root=data_dir.parent)
+    if corpus in ("real", "both"):
+        real_dir = data_dir / "sources" / "docs"
+        if not any(real_dir.glob("*.md")):
+            raise FileNotFoundError(
+                f"No collected source in {real_dir}: run scripts/collect_sources.py first"
+            )
+        docs += load_markdown_dir(real_dir, root=data_dir.parent)
     symbols = data_dir / "care_symbols.json"
     if symbols.exists():
         docs.append(load_care_symbols(symbols, root=data_dir.parent))
@@ -56,7 +67,7 @@ def run_ingestion(
     settings: Settings | None = None, index: bool = True, embedder: Embedder | None = None
 ) -> IngestReport:
     settings = settings or get_settings()
-    docs = load_documents(settings.data_dir)
+    docs = load_documents(settings.data_dir, settings.kb_corpus)
     chunks = build_chunks(docs, settings)
     output = settings.data_dir / "processed" / "chunks.jsonl"
     write_jsonl(chunks, output)

@@ -8,6 +8,9 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["ollama", "groq"]
+# Knowledge base content: the 13 material sheets written for the project ("synthetic"),
+# the real sources collected by scripts/collect_sources.py ("real"), or both.
+KBCorpus = Literal["synthetic", "real", "both"]
 
 
 class Settings(BaseSettings):
@@ -18,6 +21,7 @@ class Settings(BaseSettings):
 
     # Data
     data_dir: Path = Path("data")
+    kb_corpus: KBCorpus = "synthetic"
     chunk_max_tokens: int = Field(default=500, gt=0)
     chunk_overlap_tokens: int = Field(default=50, ge=0)
 

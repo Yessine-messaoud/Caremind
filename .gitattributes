@@ -1,0 +1,5 @@
+# Normalize line endings in the repository (LF), whatever the OS of the commit
+* text=auto
+*.png binary
+*.jpg binary
+*.pt binary

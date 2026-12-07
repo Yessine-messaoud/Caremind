@@ -46,3 +46,11 @@ runs/
 
 # Raw symbol datasets (Roboflow exports, re-downloadable) and web photos (third-party copyright)
 ressources/
+
+# Real knowledge-base sources: third-party content is indexed locally, never republished.
+# Versioned: data/sources/registry.toml, data/sources/manifest.jsonl, data/sources/README.md
+data/sources/raw/
+data/sources/docs/
+
+# OpenStreetMap providers (ODbL, re-creatable with scripts/collect_providers_osm.py)
+data/providers/

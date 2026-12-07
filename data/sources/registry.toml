@@ -1,0 +1,935 @@
+# CareMind – registre des sources réelles de la base de connaissances
+#
+# Remplace les 13 fiches matières rédigées pour le projet (data/materials/, contenu synthétique).
+# Chaque entrée est collectée par `scripts/collect_sources.py`, qui respecte robots.txt,
+# espace ses requêtes et écrit une trace dans data/sources/manifest.jsonl.
+#
+# Champs :
+#   id            identifiant stable (devient le doc_id, préfixé par "src-")
+#   kind          html | pdf | wikipedia | wp_json
+#   url           page à collecter (html, pdf) ; pour wp_json : point d'API /wp-json/wp/v2/pages
+#   lang          fr | en
+#   publisher     éditeur de la page
+#   license       licence connue ; "all-rights-reserved" si aucune licence ouverte n'est indiquée
+#   redistribute  true seulement pour une licence qui autorise la republication (domaine public, CC BY-SA)
+#                 -> seuls ces documents peuvent être versionnés dans un dépôt public
+#   materials     matières canoniques (vocabulary.py) traitées par la source
+#   topic         care | stain | label | material
+#   verified      true si l'URL a été vue en ligne lors de la recherche du 07/12/2026
+#   enabled       false pour une source écartée (raison dans disabled_reason) ; gardée pour la traçabilité
+#   keep_sections expression régulière optionnelle : ne garde que les sections dont le titre correspond
+#                 (l'introduction avant le premier titre est toujours gardée)
+#
+# Tous les documents "all-rights-reserved" sont utilisés localement pour l'indexation, cités avec
+# leur URL dans les réponses, et ne sont jamais republiés (data/sources/raw et docs sont ignorés par git).
+
+# --------------------------------------------------------------------------------------------
+# Étiquetage et symboles
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "ftc-care-labeling-rule"
+kind = "html"
+url = "https://www.ftc.gov/business-guidance/resources/clothes-captioning-complying-care-labeling-rule"
+title = "Clothes Captioning: Complying with the Care Labeling Rule"
+lang = "en"
+publisher = "U.S. Federal Trade Commission"
+license = "public-domain (U.S. federal government work)"
+redistribute = true
+materials = []
+topic = "label"
+verified = true
+
+[[source]]
+id = "dgccrf-etiquetage-vetements"
+kind = "html"
+url = "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/letiquetage-des-vetements"
+title = "L'étiquetage des vêtements"
+lang = "fr"
+publisher = "DGCCRF – Ministère de l'Économie"
+license = "to-check (mentions légales economie.gouv.fr)"
+redistribute = false
+materials = []
+topic = "label"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+[[source]]
+id = "economie-etiquette-vetement"
+kind = "html"
+url = "https://www.economie.gouv.fr/particuliers/etiquette-vetement"
+title = "Étiquette d'un vêtement : que doit-elle indiquer ?"
+lang = "fr"
+publisher = "Ministère de l'Économie"
+license = "to-check (mentions légales economie.gouv.fr)"
+redistribute = false
+materials = []
+topic = "label"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+[[source]]
+id = "ginetex-labelling"
+kind = "html"
+url = "https://www.ginetex.net/en/labelling/"
+title = "GINETEX – Care labelling"
+lang = "en"
+publisher = "GINETEX"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "label"
+verified = true
+
+[[source]]
+id = "canda-symboles-lavage"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/guide-symboles-lavage-etiquette-vetement"
+title = "Étiquette vêtement : symboles d'entretien et de lavage expliqués"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "label"
+verified = true
+
+[[source]]
+id = "bosch-symboles-lavage"
+kind = "html"
+url = "https://www.bosch-home.fr/nos-astuces/symboles-lavage"
+title = "Symboles de lavage"
+lang = "fr"
+publisher = "Bosch Électroménager"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "label"
+verified = true
+
+[[source]]
+id = "wiki-en-laundry-symbol"
+kind = "wikipedia"
+lang = "en"
+wiki_title = "Laundry_symbol"
+title = "Laundry symbol"
+publisher = "Wikipedia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = []
+topic = "label"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Guides généraux d'entretien et de lavage (plusieurs matières)
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "uga-understand-fibers"
+kind = "html"
+url = "https://site.extension.uga.edu/textiles/textile-basics/understand-your-fibers"
+title = "Understand Your Fibers"
+lang = "en"
+publisher = "University of Georgia Cooperative Extension"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cotton", "linen", "nylon", "polyester", "silk", "elastane", "viscose", "wool"]
+topic = "material"
+verified = true
+
+[[source]]
+id = "tamu-laundry-on-your-own"
+kind = "pdf"
+url = "https://agrilifeextension.tamu.edu/wp-content/uploads/2025/04/Laundry-on-Your-Own.pdf"
+title = "Laundry on Your Own"
+lang = "en"
+publisher = "Texas A&M AgriLife Extension"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "care"
+verified = true
+
+[[source]]
+id = "reviewed-fabric-guide"
+kind = "html"
+url = "https://www.reviewed.com/laundry/content/the-ultimate-guide-to-fabrics-and-how-to-clean-them"
+title = "The ultimate guide to fabrics and how to clean them"
+lang = "en"
+publisher = "Reviewed (USA Today)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cotton", "linen", "polyester", "nylon", "viscose", "elastane", "wool", "silk"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "armandhammer-fabric-guide"
+kind = "html"
+url = "https://www.armandhammer.com/articles/fabric-guide-for-how-to-wash-different-fabrics"
+title = "How to Wash and Dry Different Kinds of Natural and Synthetic Fabrics"
+lang = "en"
+publisher = "Arm & Hammer"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cotton", "linen", "wool", "silk", "polyester", "nylon", "elastane", "viscose"]
+topic = "care"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Taches
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "uga-stain-removal"
+kind = "wp_json"
+url = "https://site.extension.uga.edu/textiles/wp-json/wp/v2/pages"
+link_prefix = "https://site.extension.uga.edu/textiles/care/stain-removal/"
+title = "UGA Extension – Stain removal"
+lang = "en"
+publisher = "University of Georgia Cooperative Extension"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "stain"
+verified = true
+keep_sections = "(?i)^apparel"
+[[source]]
+id = "nmsu-c502-clothing-stains"
+kind = "html"
+url = "https://pubs.nmsu.edu/_c/C502/"
+title = "Removing Clothing Stains (Guide C-502)"
+lang = "en"
+publisher = "New Mexico State University Cooperative Extension"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "stain"
+verified = true
+
+[[source]]
+id = "tamu-quick-stain-removal"
+kind = "pdf"
+url = "https://agrilifeextension.tamu.edu/wp-content/uploads/2025/04/Quick-Stain-Removal-Guide.pdf"
+title = "Quick Stain Removal Guide"
+lang = "en"
+publisher = "Texas A&M AgriLife Extension"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "stain"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Laine et mérinos
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "woolmark-how-to-wash-wool"
+kind = "html"
+url = "https://www.woolmark.com/care/how-to-wash-wool/"
+title = "How to wash wool"
+lang = "en"
+publisher = "The Woolmark Company"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "woolmark-wash-wool-sweater"
+kind = "html"
+url = "https://www.woolmark.com/care/how-to-wash-wool-sweater/"
+title = "How to wash a wool sweater"
+lang = "en"
+publisher = "The Woolmark Company"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool", "merino"]
+garment_type = ["sweater"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "woolmark-care-for-wool"
+kind = "html"
+url = "https://www.woolmark.com/care/care-for-wool/"
+title = "Caring for wool"
+lang = "en"
+publisher = "The Woolmark Company"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "woolmark-merino-socks"
+kind = "html"
+url = "https://www.woolmark.com/care/washing-merino-wool-socks/"
+title = "Washing Merino wool socks"
+lang = "en"
+publisher = "The Woolmark Company"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["merino", "wool"]
+garment_type = ["socks"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "woolca-care-of-wool"
+kind = "pdf"
+url = "https://www.wool.ca/images/uploads/files/care/wool-fact-sheets-care.pdf"
+title = "Care of Wool – Fact Sheet"
+lang = "en"
+publisher = "Canadian Wool Council"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool"]
+topic = "care"
+verified = true
+enabled = false
+disabled_reason = "HTTP 404 le 07/12/2026 : le PDF n'est plus en ligne"
+[[source]]
+id = "ariel-wool"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/wool"
+title = "How to wash wool"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool"]
+topic = "care"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Cachemire
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "cos-cashmere"
+kind = "html"
+url = "https://www.cos.com/en-gb/product-care/cashmere"
+title = "The COS guide to product care: cashmere"
+lang = "en"
+publisher = "COS"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+topic = "care"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+[[source]]
+id = "vince-cashmere-care"
+kind = "html"
+url = "https://www.vince.com/cashmere-care/"
+title = "Your cashmere care guide from the experts"
+lang = "en"
+publisher = "Vince"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+topic = "care"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Soie
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "cos-silk"
+kind = "html"
+url = "https://cos.com/en/product-care/silk.html"
+title = "How to wash and care for silk"
+lang = "en"
+publisher = "COS"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["silk"]
+topic = "care"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+[[source]]
+id = "ariel-silk"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/how-to-wash-and-care-for-silk-clothes"
+title = "How to wash and care for silk clothes"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["silk"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "uidaho-all-about-silk"
+kind = "pdf"
+url = "https://objects.lib.uidaho.edu/uiext/uiext29673.pdf"
+title = "All About Silk (Current Information Series 742, 1984)"
+lang = "en"
+publisher = "University of Idaho Cooperative Extension"
+license = "in-copyright, educational use permitted"
+redistribute = false
+materials = ["silk"]
+topic = "care"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Lin, coton, synthétiques
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "ariel-linen"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/linen"
+title = "How to wash linen"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["linen"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "ariel-polyester"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/polyester"
+title = "How to wash polyester"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["polyester"]
+topic = "care"
+verified = false
+
+[[source]]
+id = "ariel-cotton"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/cotton"
+title = "How to wash cotton"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cotton"]
+topic = "care"
+verified = false
+
+[[source]]
+id = "ariel-viscose"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/viscose"
+title = "How to wash viscose"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["viscose"]
+topic = "care"
+verified = false
+enabled = false
+disabled_reason = "HTTP 404 le 07/12/2026 : URL déduite, page inexistante"
+[[source]]
+id = "ariel-nylon"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/nylon"
+title = "How to wash nylon"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["nylon"]
+topic = "care"
+verified = false
+
+[[source]]
+id = "ariel-elastane"
+kind = "html"
+url = "https://www.ariel.co.uk/en-gb/how-to-wash/washing-different-fabrics/elastane"
+title = "How to wash elastane"
+lang = "en"
+publisher = "Ariel UK (Procter & Gamble)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["elastane"]
+topic = "care"
+verified = false
+
+# --------------------------------------------------------------------------------------------
+# Denim
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "levis-help-denim-care"
+kind = "html"
+url = "https://help.levi.com/hc/en-us/articles/15463553339917-How-to-Wash-and-Care-for-Your-Levi-s-Denim"
+title = "How to wash and care for your Levi's denim"
+lang = "en"
+publisher = "Levi Strauss & Co."
+brand = "Levi's"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["denim", "cotton"]
+garment_type = ["jeans"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "levistrauss-definitive-denim-care"
+kind = "html"
+url = "https://www.levistrauss.com/2018/04/20/definitive-denim-care-guide/"
+title = "The Definitive Denim Care Guide"
+lang = "en"
+publisher = "Levi Strauss & Co."
+brand = "Levi's"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["denim"]
+garment_type = ["jeans"]
+topic = "care"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Cuir et daim
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "cos-leather-suede"
+kind = "html"
+url = "https://cos.com/en-us/product-care/leather"
+title = "The COS guide to product care: leather and suede"
+lang = "en"
+publisher = "COS"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["leather", "suede"]
+topic = "care"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+[[source]]
+id = "taylorstitch-leather-jackets"
+kind = "html"
+url = "https://www.taylorstitch.com/blogs/archive/care-guide-for-leather-jackets"
+title = "Care guide for leather jackets"
+lang = "en"
+publisher = "Taylor Stitch"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["leather", "suede"]
+garment_type = ["jacket"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "freepeople-suede-care"
+kind = "html"
+url = "https://www.freepeople.com/suede-care-blog/"
+title = "How to clean and care for suede"
+lang = "en"
+publisher = "Free People"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["suede"]
+topic = "care"
+verified = true
+enabled = false
+disabled_reason = "robots.txt illisible pour un robot (accès refusé) : source respectée et écartée, collecte du 07/12/2026"
+# --------------------------------------------------------------------------------------------
+# Wikipédia en français : propriétés des matières (CC BY-SA 4.0, republiable avec attribution)
+# Seules l'introduction et les sections dont le titre correspond à keep_sections sont gardées.
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "wiki-fr-laine"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Laine"
+title = "Laine"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["wool"]
+topic = "material"
+keep_sections = "(?i)propri|caract|entretien|lavage|feutr"
+verified = true
+
+[[source]]
+id = "wiki-fr-merinos"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Mérinos"
+title = "Mérinos"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["merino"]
+topic = "material"
+keep_sections = "(?i)laine|propri|caract"
+verified = true
+
+[[source]]
+id = "wiki-fr-cachemire"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Cachemire (tissu)"
+search = "cachemire fibre textile chèvre"
+title = "Cachemire"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["cashmere"]
+topic = "material"
+keep_sections = "(?i)propri|caract|qualit|entretien"
+verified = false
+
+[[source]]
+id = "wiki-fr-soie"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Soie"
+title = "Soie"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["silk"]
+topic = "material"
+keep_sections = "(?i)propri|caract|entretien"
+verified = true
+
+[[source]]
+id = "wiki-fr-coton"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Coton"
+title = "Coton"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["cotton"]
+topic = "material"
+keep_sections = "(?i)propri|caract|fibre"
+verified = true
+
+[[source]]
+id = "wiki-fr-lin"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Lin cultivé"
+search = "lin fibre textile"
+title = "Lin"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["linen"]
+topic = "material"
+keep_sections = "(?i)anatomie|propri|caract|entretien"
+verified = true
+
+[[source]]
+id = "wiki-fr-denim"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Denim"
+title = "Denim"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["denim"]
+topic = "material"
+keep_sections = "(?i)tissage|aspect|entretien|lavage"
+verified = false
+
+[[source]]
+id = "wiki-fr-cuir"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Cuir"
+title = "Cuir"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["leather"]
+topic = "material"
+keep_sections = "(?i)vari[ée]t|finissage|utilisation|entretien"
+verified = false
+
+[[source]]
+id = "wiki-fr-daim"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Suède (matériau)"
+search = "cuir velours daim suède"
+title = "Daim"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["suede"]
+topic = "material"
+verified = false
+
+[[source]]
+id = "wiki-fr-polyester"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Polyester"
+title = "Polyester"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["polyester"]
+topic = "material"
+keep_sections = "(?i)propri|caract|textile|fibre"
+verified = true
+
+[[source]]
+id = "wiki-fr-viscose"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Viscose"
+title = "Viscose"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["viscose"]
+topic = "material"
+keep_sections = "(?i)propri|caract|utilisation"
+verified = true
+
+[[source]]
+id = "wiki-fr-polyamide"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Polyamide"
+title = "Polyamide (nylon)"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["nylon"]
+topic = "material"
+keep_sections = "(?i)propri|caract|textile|fibre"
+verified = true
+
+[[source]]
+id = "wiki-fr-elasthanne"
+kind = "wikipedia"
+lang = "fr"
+wiki_title = "Élasthanne"
+title = "Élasthanne"
+publisher = "Wikipédia"
+license = "CC BY-SA 4.0"
+redistribute = true
+materials = ["elastane"]
+topic = "material"
+verified = true
+
+# --------------------------------------------------------------------------------------------
+# Ajouts du 07/12/2026 : remplacent les sources écartées et renforcent le français
+# --------------------------------------------------------------------------------------------
+
+[[source]]
+id = "canda-laver-laine"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/laver-et-entretenir-laine"
+title = "Laver et sécher des vêtements en laine"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["wool"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "canda-cachemire"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/cachemire"
+title = "Laver et entretenir le cachemire"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "canda-linge-delicat"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/guide-entretien-nettoyage-vetement-delicat"
+title = "Soie, cachemire, laine : nettoyer et entretenir le linge délicat"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["silk", "cashmere", "wool"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "canda-guide-lavage"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/guide-complet-lavage-entretien-vetements"
+title = "Guide complet du lavage et de l'entretien des vêtements"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "care"
+verified = true
+
+[[source]]
+id = "canda-taches-odeurs"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/enlever-taches-odeurs-vetements"
+title = "Enlever les taches et les odeurs des vêtements"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "stain"
+verified = true
+
+[[source]]
+id = "canda-repassage"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/guide-du-repassage-trucs-et-astuces"
+title = "Guide du repassage : trucs et astuces"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "care"
+verified = true
+
+[[source]]
+id = "canda-programme-lessive"
+kind = "html"
+url = "https://www.c-and-a.com/fr/fr/shop/choisir-programme-machine-a-laver-et-lessive"
+title = "Choisir le programme de machine à laver et la lessive"
+lang = "fr"
+publisher = "C&A"
+license = "all-rights-reserved"
+redistribute = false
+materials = []
+topic = "care"
+verified = true
+
+[[source]]
+id = "siemens-soie-laine"
+kind = "html"
+url = "https://www.siemens-home.bsh-group.com/fr/nos-services/nettoyage-entretien/soin-du-linge/lave-linge/conseils-astuces/soie-et-laine"
+title = "Comment bien laver la soie et la laine"
+lang = "fr"
+publisher = "Siemens Électroménager (BSH)"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["silk", "wool"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "commeuncamion-cachemire"
+kind = "html"
+url = "https://www.commeuncamion.com/2021/12/21/comment-laver-un-pull-en-cachemire/"
+title = "Comment laver un pull en cachemire ?"
+lang = "fr"
+publisher = "Comme un camion"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+garment_type = ["sweater"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "commeuncamion-suede-nubuck"
+kind = "html"
+url = "https://www.commeuncamion.com/2018/03/27/differences-entre-cuir-suede-nubuck-veau-velours/"
+title = "Quelles différences entre un cuir suédé, nubuck et veau velours ?"
+lang = "fr"
+publisher = "Comme un camion"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["suede", "leather"]
+topic = "material"
+verified = true
+
+[[source]]
+id = "bompard-cashmere-care"
+kind = "html"
+url = "https://www.eric-bompard.com/en/pages/cashmere-care"
+title = "Conseils d'entretien du cachemire"
+lang = "fr"
+publisher = "Eric Bompard"
+brand = "Eric Bompard"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "aritzia-cashmere"
+kind = "html"
+url = "https://www.aritzia.com/en/fabric-care-guide/cashmere-guide"
+title = "Cashmere care guide"
+lang = "en"
+publisher = "Aritzia"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["cashmere"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "aritzia-leather-suede"
+kind = "html"
+url = "https://www.aritzia.com/en/fabric-care-guide-leather-and-suede"
+title = "Leather and suede care guide"
+lang = "en"
+publisher = "Aritzia"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["leather", "suede"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "mrporter-suede-care"
+kind = "html"
+url = "https://www.mrporter.com/en-ie/journal/fashion/the-ultimate-guide-to-suede-care-10340546"
+title = "The ultimate guide to caring for suede"
+lang = "en"
+publisher = "Mr Porter"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["suede"]
+topic = "care"
+verified = true
+
+[[source]]
+id = "lee-denim-washing"
+kind = "html"
+url = "https://www.lee.com/editorial-post-pages/denim-care-guide/washing.html"
+title = "How to wash jeans"
+lang = "en"
+publisher = "Lee"
+brand = "Lee"
+license = "all-rights-reserved"
+redistribute = false
+materials = ["denim"]
+garment_type = ["jeans"]
+topic = "care"
+verified = true
