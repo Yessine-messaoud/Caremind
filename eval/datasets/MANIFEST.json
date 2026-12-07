@@ -4,5 +4,17 @@
     "sha256": "6afdd289e48d457aa54910fd8f011fa3d0a9fb407ec56f9104b1c92a1d1f9ace",
     "n": 80,
     "frozen_at": "2026-11-14T19:17:45+00:00"
+  },
+  "dev_v2": {
+    "file": "dev_v2.jsonl",
+    "sha256": "9192d0c7d0f08624789760096cacd9da05bf3b7ecb41e898be9214670dc70d73",
+    "n": 86,
+    "frozen_at": "2026-12-07T19:26:11+00:00"
+  },
+  "test_v2": {
+    "file": "test_v2.jsonl",
+    "sha256": "c75bed2f88676d5fca0447e93c8d5ccf43027c97a0a8f0d7c25007f6cf5b091f",
+    "n": 40,
+    "frozen_at": "2026-12-07T17:24:01+00:00"
   }
 }

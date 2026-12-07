@@ -100,3 +100,26 @@ Le nouveau corpus est surtout en anglais, alors que la majorité des questions s
 bge-m3 est multilingue, mais l'écart de langue doit être mesuré : comparer le Hit@5 des
 questions françaises et anglaises après l'étape 7. Si les questions françaises décrochent,
 ajouter des sources françaises (guides de fabricants français, pages DGCCRF) passe en priorité.
+
+## Complétion des annotations de dev_v2 par pooling (07/12/2026)
+
+Le premier benchmark sur le corpus réel donnait Hit@5 = 59,6 %. L'analyse des échecs a montré
+que la plupart n'en étaient pas : le système renvoyait un passage qui répond à la question (par
+exemple la fiche C&A « Comment laver la laine mérinos » pour « Comment laver mon pull en
+mérinos ? ») mais que l'annotation initiale, limitée à une à trois sources souvent en anglais,
+ne listait pas.
+
+Méthode (pooling, comme dans les campagnes TREC) : les 5 premiers résultats de 5 systèmes
+différents (dense bge-m3, BM25, hybride RRF, e5-large, reranker bge-reranker-v2-m3) ont été
+réunis pour les 57 questions avec réponse, soit 538 passages. Chacun a été jugé sur son contenu,
+sans regarder quel système l'avait trouvé : 48 passages qui répondent directement à la question
+ont été ajoutés aux sources attendues
+([`eval/annotation/dev_v2_pooled_qrels.json`](../eval/annotation/dev_v2_pooled_qrels.json)).
+Questions, catégories et réponses de référence sont inchangées. dev_v2 a été regelé avec
+`--force` (nouveau hash dans `eval/datasets/MANIFEST.json`).
+
+Recalcul sur les runs existants : Hit@5 de la configuration retenue 59,6 % → 77,2 %,
+nDCG@5 0,377 → 0,502. Les décisions ne changent pas (dense bge-m3, découpage par section ; le
+reranker multilingue reste significativement moins bon). Le benchmark R2 est à relancer sur le
+dev_v2 regelé pour des rapports à jour. test_v2 recevra le même traitement avant sa mesure
+finale.

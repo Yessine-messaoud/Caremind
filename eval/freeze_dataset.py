@@ -20,8 +20,13 @@ DATASETS_DIR = Path(__file__).resolve().parent / "datasets"
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name", choices=DATASETS)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="re-freeze a changed dataset (only for a documented annotation fix)",
+    )
     args = parser.parse_args()
-    entry = freeze_dataset(DATASETS_DIR, args.name)
+    entry = freeze_dataset(DATASETS_DIR, args.name, force=args.force)
     print(f"{args.name}: {entry.n} questions, sha256 {entry.sha256} (frozen {entry.frozen_at})")
 
 

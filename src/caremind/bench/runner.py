@@ -260,10 +260,11 @@ def stage_markdown(stage: Stage, decision: StageDecision, runs_dir: Path) -> str
         f"| Δ nDCG@5 vs `{stage.simplest}` [95 % CI] | Chunks | Vectors | p50 | p95 | Run |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    n = 0
+    n, dataset, total = 0, "?", 0
     for name, run_id in decision.runs.items():
         _, m, manifest = _load(runs_dir, run_id)
         n = m["hit_at_5"]["n"]
+        dataset, total = manifest.dataset, manifest.n_questions
         index = manifest.config.get("index", {})
         nd = m[PRIMARY]
         ci = f"{nd['value']:.3f} [{nd['low']:.3f}, {nd['high']:.3f}]"
@@ -283,7 +284,9 @@ def stage_markdown(stage: Stage, decision: StageDecision, runs_dir: Path) -> str
             f"| {format_value(m['latency_p50_ms']['value'], 'ms')} "
             f"| {format_value(m['latency_p95_ms']['value'], 'ms')} | `{run_id}` |"
         )
-    lines[2] = lines[2].replace("{n}", str(n))
+    lines[2] = (
+        lines[2].replace("{n}", str(n)).replace("{dataset}", dataset).replace("{total}", str(total))
+    )
     return "\n".join(lines) + "\n"
 
 

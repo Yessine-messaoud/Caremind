@@ -1,0 +1,263 @@
+{
+ "method": "pooling: top-5 of 5 R2 runs (dense bge-m3, BM25, hybrid RRF, e5-large, bge-reranker-v2-m3) on dev_v2; every pooled chunk judged on its content, relevant = answers the question directly",
+ "runs": [
+  "20261207-181915_dev_v2_r2-b3-dense_ce97006b",
+  "20261207-181932_dev_v2_r2-b3-bm25_only_4e9d6c8d",
+  "20261207-181948_dev_v2_r2-b3-hybrid_bm25_d9bb8af9",
+  "20261207-181835_dev_v2_r2-b2-e5-large_c0a0bd5c",
+  "20261207-183307_dev_v2_r2-b5-bge-reranker-v2-m3_85ccf32f"
+ ],
+ "judged": 538,
+ "added": {
+  "care-001": [
+   {
+    "doc_id": "src-canda-guide-lavage",
+    "section": "Laver le linge : les principaux conseils de lavage > Comment laver la laine mérinos"
+   },
+   {
+    "doc_id": "src-woolmark-merino-socks",
+    "section": "How to hand wash wool socks"
+   }
+  ],
+  "care-003": [
+   {
+    "doc_id": "src-canda-laver-laine",
+    "section": "Lavage laine : principaux conseils d’entretien de la laine > Laver la laine à la main"
+   },
+   {
+    "doc_id": "src-canda-laver-laine",
+    "section": "Lavage laine : principaux conseils d’entretien de la laine > Température de lavage de la laine"
+   }
+  ],
+  "care-004": [
+   {
+    "doc_id": "src-canda-laver-laine",
+    "section": "Sécher les vêtements en laine"
+   }
+  ],
+  "care-005": [
+   {
+    "doc_id": "src-woolmark-care-for-wool",
+    "section": "Caring for Wool > **Hang wovens, fold knits**"
+   }
+  ],
+  "care-007": [
+   {
+    "doc_id": "src-canda-cachemire",
+    "section": "Laver le cachemire : passer le cachemire à la machine sans problème > Check-list : Laver le cachemire en machine"
+   },
+   {
+    "doc_id": "src-commeuncamion-cachemire",
+    "section": "1. Méthode n°1 : laver un pull en cachemire à la main > Procédé"
+   },
+   {
+    "doc_id": "src-commeuncamion-cachemire",
+    "section": "2. Méthode n°2 : laver un pull en cachemire à la machine à laver > **Procédé**"
+   }
+  ],
+  "care-008": [
+   {
+    "doc_id": "src-canda-cachemire",
+    "section": "Cachemire & boulochage : comment traiter les bouloches du cachemire ?"
+   }
+  ],
+  "care-009": [
+   {
+    "doc_id": "src-siemens-soie-laine",
+    "section": "Comment bien laver de la soie ?"
+   }
+  ],
+  "care-012": [
+   {
+    "doc_id": "src-ariel-cotton",
+    "section": "How to wash cotton fabrics?"
+   },
+   {
+    "doc_id": "src-canda-programme-lessive",
+    "section": "Programme de lavage du blanc"
+   },
+   {
+    "doc_id": "src-wiki-fr-coton",
+    "section": "Caractéristiques de la fibre > Action de la chaleur"
+   }
+  ],
+  "care-014": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Étiquette vêtement : symboles d’entretien pour le repassage"
+   }
+  ],
+  "care-016": [
+   {
+    "doc_id": "src-canda-guide-lavage",
+    "section": "Laver le linge : les principaux conseils de lavage > Bien laver et repasser le lin"
+   },
+   {
+    "doc_id": "src-canda-repassage",
+    "section": "Comment bien repasser une chemise"
+   }
+  ],
+  "care-019": [
+   {
+    "doc_id": "src-canda-guide-lavage",
+    "section": "Laver le linge : les principaux conseils de lavage > Conseils pour laver et sécher correctement le jean"
+   }
+  ],
+  "care-027": [
+   {
+    "doc_id": "src-canda-taches-odeurs",
+    "section": "Comment enlever les odeurs désagréables des vêtements"
+   },
+   {
+    "doc_id": "src-canda-taches-odeurs",
+    "section": "Enlever l’odeur de transpiration des vêtements"
+   }
+  ],
+  "care-031": [
+   {
+    "doc_id": "src-ariel-nylon",
+    "section": "How to wash nylon fabrics?"
+   }
+  ],
+  "care-035": [
+   {
+    "doc_id": "src-ariel-wool",
+    "section": "How to wash wool fabrics?"
+   },
+   {
+    "doc_id": "src-canda-guide-lavage",
+    "section": "Laver le linge : les principaux conseils de lavage > Comment laver la laine mérinos"
+   },
+   {
+    "doc_id": "src-woolmark-how-to-wash-wool",
+    "section": "How to wash specific wool items > Washing Merino wool socks"
+   },
+   {
+    "doc_id": "src-woolmark-merino-socks",
+    "section": "How to hand wash wool socks"
+   }
+  ],
+  "care-037": [
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Ironing"
+   }
+  ],
+  "care-038": [
+   {
+    "doc_id": "src-ariel-silk",
+    "section": "Read the care label"
+   },
+   {
+    "doc_id": "src-reviewed-fabric-guide",
+    "section": "9. Silk"
+   }
+  ],
+  "care-040": [
+   {
+    "doc_id": "src-canda-taches-odeurs",
+    "section": "Comment enlever les odeurs désagréables des vêtements"
+   }
+  ],
+  "label-001": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Sigle lavage : les symboles d’entretien pour le lavage > Étiquette vêtement : symboles d’entretien pour le blanchiment"
+   }
+  ],
+  "label-002": [
+   {
+    "doc_id": "src-bosch-symboles-lavage",
+    "section": "Symboles de lavage généraux."
+   },
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Sigle lavage : les symboles d’entretien pour le lavage"
+   },
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Washing"
+   }
+  ],
+  "label-003": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Étiquette vêtement : symboles d’entretien pour le repassage"
+   }
+  ],
+  "label-004": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Nettoyage à sec : symboles d’entretien pour le nettoyage professionnel"
+   },
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Professional cleaning > Dry cleaning"
+   }
+  ],
+  "label-005": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Séchage vêtement : symboles d’entretien pour le sèche-linge"
+   },
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Drying"
+   }
+  ],
+  "label-007": [
+   {
+    "doc_id": "src-bosch-symboles-lavage",
+    "section": "Programme laine, tissus délicats et cycles d’essorage."
+   },
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Sigle lavage : les symboles d’entretien pour le lavage"
+   }
+  ],
+  "label-008": [
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Professional cleaning"
+   }
+  ],
+  "label-009": [
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Ironing"
+   }
+  ],
+  "label-010": [
+   {
+    "doc_id": "src-canda-symboles-lavage",
+    "section": "Sigle lavage : les symboles d’entretien pour le lavage > Étiquette vêtement : symboles d’entretien pour le blanchiment"
+   },
+   {
+    "doc_id": "src-wiki-en-laundry-symbol",
+    "section": "Pictograms > Bleaching"
+   }
+  ],
+  "stain-002": [
+   {
+    "doc_id": "src-uga-stain-removal-remove-stains-from-alcoholic-beverages-beer-wine",
+    "section": "Apparel/Fabric > Specifically for Wine:"
+   }
+  ],
+  "stain-006": [
+   {
+    "doc_id": "src-nmsu-c502-clothing-stains",
+    "section": "Principles for Removing Stains"
+   },
+   {
+    "doc_id": "src-tamu-quick-stain-removal",
+    "section": "Introduction"
+   }
+  ],
+  "unans-002": [
+   {
+    "doc_id": "src-siemens-soie-laine",
+    "section": "Comment bien laver de la soie ? > Comment bien laver de la laine ?"
+   }
+  ]
+ }
+}

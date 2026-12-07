@@ -7,6 +7,8 @@ Expected sources are written in eval/annotation/<set>_v2_spec.py as (doc_id, pas
 pairs. This script finds the chunk of the real corpus that contains each passage and
 records its exact (doc_id, section) key, so every annotation can be checked against the
 text. It fails if a passage is not found: the corpus changed, or the passage is wrong.
+Expected sources are then completed with eval/annotation/<set>_v2_pooled_qrels.json:
+chunks retrieved in the top 5 by several systems and judged relevant on their content.
 The draft is reviewed by hand, then frozen with eval/freeze_dataset.py.
 """
 
@@ -98,9 +100,33 @@ def build(name: str, base: Path, out: Path) -> list[dict[str, Any]]:
             if entry
             else {**question, "annotation": "v1-unchanged"}
         )
+    pooled = ANNOTATION / f"{name}_v2_pooled_qrels.json"
+    if pooled.exists():
+        rows = add_pooled_qrels(rows, json.loads(pooled.read_text(encoding="utf-8"))["added"])
     out.write_text(
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8"
     )
+    return rows
+
+
+def add_pooled_qrels(
+    rows: list[dict[str, Any]], added: dict[str, list[dict[str, str]]]
+) -> list[dict[str, Any]]:
+    """Complete expected sources with the pooled chunks judged relevant (TREC-style pooling).
+
+    The first annotation listed one to three sources per question; pooling the top 5 of
+    several retrieval systems found other passages that answer it just as well.
+    """
+    unknown = set(added) - {r["id"] for r in rows}
+    if unknown:
+        raise KeyError(f"pooled qrels for unknown questions: {sorted(unknown)}")
+    for row in rows:
+        for key in added.get(row["id"], []):
+            if row["should_refuse"]:
+                raise ValueError(f"{row['id']}: a refusal question cannot have sources")
+            if key not in row["expected_sources"]:
+                row["expected_sources"].append(key)
+                row["annotation"] = "v2-real-corpus+pooled"
     return rows
 
 
