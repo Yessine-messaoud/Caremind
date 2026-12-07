@@ -14,11 +14,15 @@ export interface Provider {
   name: string;
   service_type: 'dry_cleaning' | 'alterations' | 'cobbler' | 'repair';
   city: string;
-  price_min_eur: string | number;
-  price_max_eur: string | number;
-  lead_time_days: number;
+  price_min_eur: string | number | null;
+  price_max_eur: string | number | null;
+  lead_time_days: number | null;
   materials: string[];
   is_fictional: boolean;
+  address?: string | null;
+  website?: string | null;
+  opening_hours?: string | null;
+  source?: string;
 }
 
 export interface TraceStep {

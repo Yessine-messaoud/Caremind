@@ -19,6 +19,8 @@ const TEXT = {
     sources: 'Sources',
     providers: 'Prestataires suggérés',
     fictional: 'données fictives',
+    osm: '© contributeurs OpenStreetMap',
+    priceUnknown: 'tarif non communiqué',
     days: 'j',
     labelRead: 'Lu sur l’étiquette',
     labelCheck: 'Symboles détectés automatiquement : vérifiez-les sur l’étiquette.',
@@ -42,7 +44,8 @@ const TEXT = {
       'Rédaction de la réponse',
     ],
     errors: {
-      offline: 'Le serveur CareMind ne répond pas. Lancez l’API (uvicorn) et Ollama, puis réessayez.',
+      offline:
+        'Le serveur CareMind ne répond pas. Lancez l’API (uvicorn) et Ollama, puis réessayez.',
       photo_unavailable: 'La lecture de photo n’est pas disponible sur ce serveur.',
       bad_photo: 'Cette image n’est pas lisible (format PNG, JPEG ou WEBP, 8 Mo maximum).',
       server: 'Une erreur est survenue côté serveur. Réessayez dans un instant.',
@@ -75,6 +78,8 @@ const TEXT = {
     sources: 'Sources',
     providers: 'Suggested providers',
     fictional: 'fictional data',
+    osm: '© OpenStreetMap contributors',
+    priceUnknown: 'price not listed',
     days: 'd',
     labelRead: 'Read on the label',
     labelCheck: 'Symbols are detected automatically: check them on the label.',
@@ -94,7 +99,8 @@ const TEXT = {
     thinking: ['Understanding the question', 'Searching the care sheets', 'Writing the answer'],
     thinkingPhoto: ['Reading the label', 'Searching the care sheets', 'Writing the answer'],
     errors: {
-      offline: 'The CareMind server is not answering. Start the API (uvicorn) and Ollama, then retry.',
+      offline:
+        'The CareMind server is not answering. Start the API (uvicorn) and Ollama, then retry.',
       photo_unavailable: 'Photo reading is not available on this server.',
       bad_photo: 'This image cannot be read (PNG, JPEG or WEBP, 8 MB max).',
       server: 'Something went wrong on the server. Please retry in a moment.',

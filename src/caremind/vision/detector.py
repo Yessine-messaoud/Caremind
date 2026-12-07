@@ -42,7 +42,7 @@ def detections_to_codes(detections: Sequence[Detection], min_confidence: float) 
 
 class YoloSymbolDetector:
     def __init__(self, weights: Path, *, imgsz: int = 640, device: str | None = None) -> None:
-        from ultralytics import YOLO  # type: ignore[attr-defined]
+        from ultralytics import YOLO  # type: ignore[attr-defined,unused-ignore]
 
         self._model: Any = YOLO(str(weights))
         self._imgsz = imgsz

@@ -90,16 +90,29 @@
     <section class="providers">
       <h3>
         {{ t.providers }}
-        <span class="badge">{{ t.fictional }}</span>
+        @if (anyFictional()) {
+          <span class="badge">{{ t.fictional }}</span>
+        } @else {
+          <span class="badge">{{ t.osm }}</span>
+        }
       </h3>
       <div class="cards">
         @for (p of r.providers; track p.name) {
           <div class="provider">
             <p class="name">{{ p.name }}</p>
             <p class="meta">{{ serviceLabels[p.service_type]?.[i18n.lang()] ?? p.service_type }} · {{ p.city }}</p>
+            @if (p.address) {
+              <p class="address">{{ p.address }}</p>
+            }
             <p class="facts">
-              <span>{{ price(p.price_min_eur) | number: '1.0-0' }}–{{ price(p.price_max_eur) | number: '1.0-0' }} €</span>
-              <span>~{{ p.lead_time_days }} {{ t.days }}</span>
+              @if (p.price_min_eur != null && p.price_max_eur != null) {
+                <span>{{ price(p.price_min_eur) | number: '1.0-0' }}–{{ price(p.price_max_eur) | number: '1.0-0' }} €</span>
+              } @else {
+                <span>{{ t.priceUnknown }}</span>
+              }
+              @if (p.lead_time_days != null) {
+                <span>~{{ p.lead_time_days }} {{ t.days }}</span>
+              }
             </p>
           </div>
         }

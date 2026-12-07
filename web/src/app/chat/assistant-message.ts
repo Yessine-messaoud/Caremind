@@ -51,7 +51,7 @@ export class AssistantMessageView {
       queueMicrotask(() =>
         document
           .getElementById(this.sourceId(n))
-          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+          ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }),
       );
     }
   }
@@ -66,6 +66,10 @@ export class AssistantMessageView {
 
   protected price(value: string | number): number {
     return Number(value);
+  }
+
+  protected anyFictional(): boolean {
+    return this.result().providers.some((p) => p.is_fictional);
   }
 
   protected material(code: string): string {

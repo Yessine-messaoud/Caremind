@@ -1,7 +1,8 @@
 """Ingestion entry point: `python -m caremind.ingestion.run [--skip-index]`.
 
 Loads raw data, chunks it, writes `data/processed/chunks.jsonl`, then (by default)
-embeds and indexes the chunks in PostgreSQL and loads the fictional providers.
+embeds and indexes the chunks in PostgreSQL and loads the providers (fictional seed or
+OpenStreetMap, see PROVIDERS_SOURCE).
 """
 
 import argparse
@@ -12,7 +13,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from caremind.config import KBCorpus, Settings, get_settings
-from caremind.db.seed import seed_providers
+from caremind.db.seed import seed_osm_providers, seed_providers
 from caremind.indexing.embedder import Embedder, get_embedder
 from caremind.indexing.indexer import index_chunks
 from caremind.ingestion.chunking import chunk_document
@@ -79,7 +80,11 @@ def run_ingestion(
     if not index:
         return report
     stats = index_chunks(chunks, embedder or get_embedder(settings), settings.database_url)
-    providers = seed_providers(settings.database_url, settings.data_dir / "providers_seed.sql")
+    if settings.providers_source == "osm":
+        osm_path = settings.data_dir / "providers" / "osm_providers.jsonl"
+        providers = seed_osm_providers(settings.database_url, osm_path)
+    else:
+        providers = seed_providers(settings.database_url, settings.data_dir / "providers_seed.sql")
     logger.info("Indexed %s, providers=%d", stats, providers)
     return report.model_copy(update={"indexed": True, "providers": providers})
 

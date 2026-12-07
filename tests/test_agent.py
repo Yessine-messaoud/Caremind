@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from caremind.agent import CareAgent, LabelReadingUnavailableError, Router, ToolBox
+from caremind.agent.agent import format_providers
 from caremind.agent.tools import TOOL_SPECS, build_filters
 from caremind.config import Settings
 from caremind.db.providers import Provider, ServiceType
@@ -74,7 +75,8 @@ def test_repair_route_adds_providers_for_request_city() -> None:
     result = agent.ask("Ma veste en cuir est craquelée", city="Paris")
     assert finder.calls == [("repair", "Paris", "leather")]
     assert result.providers[0]["name"] == "Maison du Cuir Imaginaire"
-    assert "Prestataires suggérés (données fictives" in result.answer
+    assert "Prestataires suggérés :" in result.answer
+    assert "(données fictives de démonstration)" in result.answer
     assert "Maison du Cuir Imaginaire (Paris) : 40–300 €, ~14 j" in result.answer
     names = [s.name for s in result.trace]
     assert names == ["route", "tool:rag_search", "generate", "tool:find_provider"]
@@ -130,3 +132,22 @@ def test_build_filters_only_uses_materials_named_in_question() -> None:
 def test_tool_specs_are_openai_compatible() -> None:
     names = [spec.as_openai_tool()["function"]["name"] for spec in TOOL_SPECS]
     assert names == ["rag_search", "find_provider", "read_label"]
+
+
+def test_format_providers_never_shows_unknown_prices() -> None:
+    real = Provider(
+        name="Cordonnerie A",
+        service_type="cobbler",
+        city="Paris",
+        address="3 rue X, 75001",
+        is_fictional=False,
+        source="OpenStreetMap",
+    )
+    fr = format_providers([real], "fr")
+    assert "- Cordonnerie A (Paris) : 3 rue X, 75001" in fr
+    assert "€" not in fr
+    assert "OpenStreetMap" in fr
+    assert "fictives" not in fr
+    en = format_providers([PROVIDER], "en")
+    assert "40–300 €, ~14 d" in en
+    assert "(fictional demo data)" in en

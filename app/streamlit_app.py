@@ -56,7 +56,12 @@ with st.sidebar:
             st.session_state["question"] = question
             st.session_state["city"] = city or ""
     st.divider()
-    st.caption("Providers are fictional demo data. Free models only (Ollama, local).")
+    providers_note = (
+        "Providers: © OpenStreetMap contributors (ODbL)."
+        if settings.providers_source == "osm"
+        else "Providers are fictional demo data."
+    )
+    st.caption(f"{providers_note} Free models only (Ollama, local).")
 
 # ---------------------------------------------------------------- form
 st.title("🧵 CareMind")

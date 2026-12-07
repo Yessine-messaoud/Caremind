@@ -29,8 +29,14 @@ OFF_TOPIC_ANSWER: dict[Language, str] = {
     "about your garments.",
 }
 PROVIDERS_HEADER: dict[Language, str] = {
-    "fr": "Prestataires suggérés (données fictives de démonstration) :",
-    "en": "Suggested providers (fictional demo data):",
+    "fr": "Prestataires suggérés :",
+    "en": "Suggested providers:",
+}
+PROVIDERS_NOTE: dict[tuple[bool, Language], str] = {
+    (True, "fr"): "(données fictives de démonstration)",
+    (True, "en"): "(fictional demo data)",
+    (False, "fr"): "(source : © contributeurs OpenStreetMap ; tarifs et délais non communiqués)",
+    (False, "en"): "(source: © OpenStreetMap contributors; prices and lead times not listed)",
 }
 NO_CITY_HINT: dict[Language, str] = {
     "fr": "Indiquez votre ville pour que je vous oriente vers un prestataire.",
@@ -60,14 +66,23 @@ class LabelReadingUnavailableError(RuntimeError):
     """Raised for photo questions when no label reader (vision model) is configured."""
 
 
+def format_provider(p: Provider, language: Language) -> str:
+    facts: list[str] = []
+    if p.has_price:
+        facts.append(f"{p.price_min_eur:.0f}–{p.price_max_eur:.0f} €")
+    if p.lead_time_days is not None:
+        facts.append(f"~{p.lead_time_days} {'j' if language == 'fr' else 'd'}")
+    if p.address:
+        facts.append(p.address)
+    line = f"- {p.name} ({p.city})"
+    return f"{line} : {', '.join(facts)}" if facts else line
+
+
 def format_providers(providers: Sequence[Provider], language: Language) -> str:
-    unit = "j" if language == "fr" else "d"
     lines = [PROVIDERS_HEADER[language]]
-    lines += [
-        f"- {p.name} ({p.city}) : {p.price_min_eur:.0f}–{p.price_max_eur:.0f} €, "
-        f"~{p.lead_time_days} {unit}"
-        for p in providers
-    ]
+    lines += [format_provider(p, language) for p in providers]
+    for fictional in sorted({p.is_fictional for p in providers}, reverse=True):
+        lines.append(PROVIDERS_NOTE[(fictional, language)])
     return "\n".join(lines)
 
 

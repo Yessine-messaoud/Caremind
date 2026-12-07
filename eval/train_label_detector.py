@@ -66,7 +66,7 @@ def main() -> None:
     parser.add_argument("--device", default="0")
     args = parser.parse_args()
 
-    from ultralytics import YOLO  # type: ignore[attr-defined]
+    from ultralytics import YOLO  # type: ignore[attr-defined,unused-ignore]
 
     project = Path("models/label_detector").resolve()
     model = YOLO(args.model)

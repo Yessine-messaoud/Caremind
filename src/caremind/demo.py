@@ -63,14 +63,23 @@ def trace_rows(steps: Sequence[TraceStep]) -> list[dict[str, Any]]:
     ]
 
 
+def _price_range(provider: dict[str, Any]) -> str:
+    low, high = provider.get("price_min_eur"), provider.get("price_max_eur")
+    if low is None or high is None:
+        return "not listed"
+    return f"{float(low):.0f}–{float(high):.0f}"
+
+
 def provider_rows(result: AskResult) -> list[dict[str, Any]]:
     return [
         {
             "name": p["name"],
             "service": p["service_type"],
             "city": p["city"],
-            "price (€)": f"{float(p['price_min_eur']):.0f}–{float(p['price_max_eur']):.0f}",
-            "lead time (days)": p["lead_time_days"],
+            "price (€)": _price_range(p),
+            "lead time (days)": p.get("lead_time_days"),
+            "address": p.get("address"),
+            "source": "fictional" if p.get("is_fictional", True) else "© OpenStreetMap",
         }
         for p in result.providers
     ]

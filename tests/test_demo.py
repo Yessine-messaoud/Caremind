@@ -59,6 +59,18 @@ def test_provider_rows() -> None:
         "lead_time_days": 14,
     }
     assert provider_rows(_result("x", [provider]))[0]["price (€)"] == "40–300"
+    real = {
+        "name": "A",
+        "service_type": "cobbler",
+        "city": "Paris",
+        "is_fictional": False,
+        "price_min_eur": None,
+        "price_max_eur": None,
+        "lead_time_days": None,
+    }
+    row = provider_rows(_result("x", [real]))[0]
+    assert row["price (€)"] == "not listed"
+    assert row["source"] == "© OpenStreetMap"
 
 
 def test_pipeline_description_reflects_settings() -> None:

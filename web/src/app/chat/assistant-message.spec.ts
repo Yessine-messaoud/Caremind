@@ -83,4 +83,28 @@ describe('AssistantMessageView', () => {
     expect(el.querySelector('.providers .badge')?.textContent).toContain('fictives');
     expect(el.querySelector('.provider .name')?.textContent).toBe('Atelier Test');
   });
+
+  it('credits OpenStreetMap and never shows an unknown price', async () => {
+    const { el } = await render(
+      message({
+        providers: [
+          {
+            name: 'Cordonnerie A',
+            service_type: 'cobbler',
+            city: 'Paris',
+            price_min_eur: null,
+            price_max_eur: null,
+            lead_time_days: null,
+            materials: ['leather'],
+            is_fictional: false,
+            address: '3 rue X, 75001',
+            source: 'OpenStreetMap',
+          },
+        ],
+      }),
+    );
+    expect(el.querySelector('.providers .badge')?.textContent).toContain('OpenStreetMap');
+    expect(el.querySelector('.provider .address')?.textContent).toBe('3 rue X, 75001');
+    expect(el.querySelector('.provider .facts')?.textContent).not.toContain('€');
+  });
 });
