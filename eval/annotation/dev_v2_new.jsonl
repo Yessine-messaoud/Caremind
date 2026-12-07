@@ -1,0 +1,6 @@
+{"id": "stain-001", "category": "care", "language": "fr", "question": "Comment enlever une tache de sang sur un t-shirt ?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
+{"id": "stain-002", "category": "care", "language": "fr", "question": "J'ai renversé du vin rouge sur ma chemise, que faire ?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
+{"id": "stain-003", "category": "care", "language": "fr", "question": "Comment retirer un chewing-gum collé sur un pantalon ?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
+{"id": "stain-004", "category": "care", "language": "fr", "question": "Peut-on repasser une tache de déodorant ?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
+{"id": "stain-005", "category": "care", "language": "en", "question": "How do I remove a rust stain from a cotton shirt?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
+{"id": "stain-006", "category": "care", "language": "en", "question": "I don't know what this stain is, how should I treat it?", "expected_route": "care", "should_refuse": false, "expected_sources": [], "reference_answer": ""}
