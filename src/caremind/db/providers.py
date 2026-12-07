@@ -34,6 +34,14 @@ LIMIT %(limit)s
 """
 
 
+LIST_CITIES_SQL = "SELECT DISTINCT city FROM providers ORDER BY city"
+
+
+def list_cities(database_url: str) -> list[str]:
+    with psycopg.connect(database_url) as conn:
+        return [row[0] for row in conn.execute(LIST_CITIES_SQL).fetchall()]
+
+
 def find_providers(
     database_url: str,
     service_type: ServiceType,

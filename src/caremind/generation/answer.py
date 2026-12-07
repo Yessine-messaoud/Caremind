@@ -35,6 +35,17 @@ _REFUSAL_RE = re.compile(
 REFUSAL_MAX_CHARS = 400
 
 
+EXCERPT_MAX_CHARS = 600
+
+
+def excerpt(text: str, limit: int = EXCERPT_MAX_CHARS) -> str:
+    """The passage shortened on a word boundary."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0] + " …"
+
+
 class Citation(BaseModel):
     number: int
     chunk_id: str
@@ -42,6 +53,8 @@ class Citation(BaseModel):
     title: str
     section: str
     source: str
+    # Start of the cited passage, for source cards in the web UI.
+    excerpt: str = ""
 
 
 class GeneratedAnswer(BaseModel):
@@ -160,6 +173,7 @@ def generate_answer(
             title=chunks[n - 1].title,
             section=chunks[n - 1].section,
             source=chunks[n - 1].source,
+            excerpt=excerpt(chunks[n - 1].content),
         )
         for n in sorted(cited_numbers(body, len(chunks)))
     ]

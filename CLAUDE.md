@@ -47,7 +47,8 @@ caremind/
 │   ├── questions.jsonl         # jeu d'éval annoté (question, réponse attendue, sources)
 │   ├── run_eval.py
 │   └── results/                # tableaux de résultats par variante
-├── app/streamlit_app.py
+├── app/streamlit_app.py        # démo Streamlit (outil de dev)
+├── web/                        # site Angular + Three.js (démo publique)
 └── tests/
 ```
 
@@ -125,4 +126,5 @@ uvicorn caremind.api.main:app --reload
 pytest
 python eval/run_eval.py --variant hybrid_rerank
 streamlit run app/streamlit_app.py
+cd web && npm start            # site Angular + 3D (http://localhost:4200, API sur :8000)
 ```

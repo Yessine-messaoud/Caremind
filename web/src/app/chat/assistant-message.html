@@ -1,0 +1,127 @@
+@let t = i18n.t();
+@let r = result();
+
+<article class="answer" [class.refused]="r.refused">
+  @if (r.refused) {
+    <p class="refused-title">
+      <span aria-hidden="true">ⓘ</span>
+      {{ t.refusedTitle }}
+    </p>
+  }
+
+  @if (message().reading; as reading) {
+    <section class="reading" [attr.aria-label]="t.labelRead">
+      <h3>{{ t.labelRead }}</h3>
+      @if (reading.composition.length) {
+        <p class="composition">
+          @for (f of reading.composition; track f.material) {
+            <span class="fibre">
+              @if (f.percent !== null) {
+                <strong>{{ f.percent | number: '1.0-1' }} %</strong>
+              }
+              {{ material(f.material) }}
+            </span>
+          }
+        </p>
+      }
+      @if (readSymbols().length) {
+        <ul class="symbols">
+          @for (s of readSymbols(); track s.code) {
+            <li [title]="s.meaning">
+              <span class="code">{{ s.name }}</span>
+              <span class="meaning">{{ s.meaning }}</span>
+            </li>
+          }
+        </ul>
+        @if (symbolsUsed()) {
+          <p class="check">⚠ {{ t.labelCheck }}</p>
+        }
+      }
+    </section>
+  }
+
+  <!-- Inline segments on one line: template whitespace would add spaces before punctuation. -->
+  <ng-template #inline let-segs>@for (seg of segs; track $index) {@switch (seg.kind) {@case ('text') {<span>{{ seg.text }}</span>}@case ('bold') {<strong>{{ seg.text }}</strong>}@case ('cite') {<button type="button" class="cite" [class.active]="openSource() === seg.n" [attr.aria-expanded]="openSource() === seg.n" [attr.aria-controls]="sourceId(seg.n)" [title]="citation(seg.n)?.title ?? ''" (click)="toggle(seg.n)">{{ seg.n }}</button>}}}</ng-template>
+
+  <div class="body">
+    @for (block of message().blocks; track $index) {
+      @if (block.kind === 'paragraph') {
+        <p><ng-container *ngTemplateOutlet="inline; context: { $implicit: block.inlines }" /></p>
+      } @else {
+        <ul>
+          @for (item of block.items; track $index) {
+            <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li>
+          }
+        </ul>
+      }
+    }
+  </div>
+
+  @if (citations().length) {
+    <section class="sources">
+      <h3>{{ t.sources }}</h3>
+      @for (c of citations(); track c.number) {
+        <div class="source" [id]="sourceId(c.number)" [class.open]="openSource() === c.number">
+          <button
+            type="button"
+            class="source-head"
+            [attr.aria-expanded]="openSource() === c.number"
+            (click)="toggle(c.number)"
+          >
+            <span class="num">{{ c.number }}</span>
+            <span class="title">{{ c.title }}</span>
+            <span class="section">{{ c.section }}</span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          @if (openSource() === c.number) {
+            <div class="source-body">
+              @if (c.excerpt) {
+                <blockquote>{{ c.excerpt }}</blockquote>
+              }
+              <p class="origin">{{ c.source }}</p>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (r.providers.length) {
+    <section class="providers">
+      <h3>
+        {{ t.providers }}
+        <span class="badge">{{ t.fictional }}</span>
+      </h3>
+      <div class="cards">
+        @for (p of r.providers; track p.name) {
+          <div class="provider">
+            <p class="name">{{ p.name }}</p>
+            <p class="meta">{{ serviceLabels[p.service_type]?.[i18n.lang()] ?? p.service_type }} · {{ p.city }}</p>
+            <p class="facts">
+              <span>{{ price(p.price_min_eur) | number: '1.0-0' }}–{{ price(p.price_max_eur) | number: '1.0-0' }} €</span>
+              <span>~{{ p.lead_time_days }} {{ t.days }}</span>
+            </p>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  @if (expert()) {
+    <details class="trace">
+      <summary>
+        {{ t.details }} · {{ t.route }} : {{ routeLabel() }} ·
+        {{ latency() / 1000 | number: '1.1-1' }} s · {{ tokens() }} {{ t.tokens }}
+      </summary>
+      <ol>
+        @for (step of r.trace; track $index) {
+          <li>
+            <span class="step">{{ stepLabel(step.name) }}</span>
+            <span class="bar" [style.--w.%]="(step.latency_ms / (latency() || 1)) * 100"></span>
+            <span class="ms">{{ step.latency_ms / 1000 | number: '1.1-1' }} s</span>
+          </li>
+        }
+      </ol>
+    </details>
+  }
+</article>

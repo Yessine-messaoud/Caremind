@@ -1,0 +1,134 @@
+@let t = i18n.t();
+@let meta = store.meta();
+
+<section class="panel" [attr.aria-label]="'CareMind'">
+  <div class="log" #log aria-live="polite">
+    @if (store.empty()) {
+      <div class="empty">
+        <h2>{{ t.emptyTitle }}</h2>
+        <p>{{ t.emptyText }}</p>
+        @if (meta?.examples?.length) {
+          <p class="try">{{ t.examples }}</p>
+          <div class="chips">
+            @for (ex of meta!.examples; track ex.question) {
+              <button type="button" class="chip" (click)="send(ex.question, ex.city)">
+                {{ ex.question }}
+                @if (ex.city) {
+                  <span class="chip-city">· {{ ex.city }}</span>
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @for (m of store.messages(); track m.id) {
+      @switch (m.kind) {
+        @case ('user') {
+          <div class="msg user">
+            @if (m.imageUrl) {
+              <img [src]="m.imageUrl" alt="" class="thumb" />
+            }
+            <p>{{ m.text }}</p>
+          </div>
+        }
+        @case ('assistant') {
+          <div class="msg bot">
+            <app-assistant-message
+              [message]="m"
+              [symbols]="store.symbols()"
+              [expert]="expert()"
+              [symbolsUsed]="meta?.vision_symbols_used ?? false"
+            />
+          </div>
+        }
+        @case ('error') {
+          <div class="msg error" role="alert">
+            <p>{{ t.errors[m.error] }}</p>
+            @if (expert()) {
+              <p class="detail">{{ m.detail }}</p>
+            }
+          </div>
+        }
+      }
+    }
+
+    @if (store.busy()) {
+      <div class="msg bot">
+        <app-thinking [withPhoto]="store.busyWithPhoto()" />
+      </div>
+    }
+  </div>
+
+  <form class="composer" (submit)="$event.preventDefault(); send()">
+    @if (store.photo(); as photo) {
+      <div class="attached">
+        <img [src]="photo.dataUrl" alt="" />
+        <span>{{ photo.name }}</span>
+        <button type="button" class="icon" [attr.aria-label]="t.removePhoto" (click)="store.photo.set(null)">
+          ✕
+        </button>
+      </div>
+    }
+    @if (photoError()) {
+      <p class="photo-error" role="alert">{{ t.errors.bad_photo }}</p>
+    }
+    <div class="row">
+      @if (meta?.vision_enabled) {
+        <input
+          id="photo-input"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          (change)="onPhoto($any($event.target))"
+        />
+        <button
+          type="button"
+          class="icon attach"
+          [attr.aria-label]="t.attach"
+          [title]="t.attach"
+          [disabled]="store.busy()"
+          (click)="focusPhoto()"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+            />
+          </svg>
+        </button>
+      }
+      <label class="sr-only" for="question">{{ t.placeholder }}</label>
+      <textarea
+        id="question"
+        #field
+        rows="1"
+        [placeholder]="t.placeholder"
+        [value]="draft()"
+        (input)="onInput($any($event.target).value)"
+        (keydown)="onKey($event)"
+      ></textarea>
+      <button type="submit" class="send" [disabled]="!canSend()" [attr.aria-label]="t.send">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z" />
+        </svg>
+      </button>
+    </div>
+    @if (meta?.cities?.length) {
+      <div class="city">
+        <label for="city">{{ t.city }}</label>
+        <select id="city" [value]="store.city() ?? ''" (change)="onCity($any($event.target).value)">
+          <option value="">{{ t.noCity }}</option>
+          @for (c of meta!.cities; track c) {
+            <option [value]="c" [selected]="c === store.city()">{{ c }}</option>
+          }
+        </select>
+      </div>
+    }
+  </form>
+</section>

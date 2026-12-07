@@ -1,0 +1,279 @@
+:host {
+  display: block;
+}
+
+.answer {
+  line-height: 1.6;
+
+  &.refused {
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    background: var(--info-bg);
+    border: 1px solid var(--info-border);
+  }
+}
+
+.refused-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--info-ink);
+}
+
+h3 {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.body {
+  p {
+    margin: 0 0 10px;
+  }
+
+  ul {
+    margin: 0 0 10px;
+    padding-left: 1.2em;
+  }
+
+  li {
+    margin: 4px 0;
+  }
+}
+
+.cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5em;
+  height: 1.5em;
+  margin: 0 1px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: 700 0.72em/1 var(--font);
+  vertical-align: 0.25em;
+  cursor: pointer;
+
+  &:hover,
+  &.active {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.reading {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+
+  .composition {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+  }
+
+  .fibre {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.85rem;
+  }
+
+  .symbols {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(90px, auto) 1fr;
+    gap: 10px;
+    font-size: 0.85rem;
+  }
+
+  .code {
+    font-weight: 700;
+  }
+
+  .meaning {
+    color: var(--ink-soft);
+  }
+
+  .check {
+    margin: 10px 0 0;
+    font-size: 0.82rem;
+    color: var(--warn-ink);
+  }
+}
+
+.sources,
+.providers {
+  margin-top: 14px;
+}
+
+.source {
+  border-top: 1px solid var(--line);
+
+  &.open {
+    background: var(--surface-2);
+    border-radius: 10px;
+  }
+}
+
+.source-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'num title chev'
+    'num section chev';
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+
+  .num {
+    grid-area: num;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .title {
+    grid-area: title;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .section {
+    grid-area: section;
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+  }
+
+  .chev {
+    grid-area: chev;
+    color: var(--ink-soft);
+    transition: transform 0.2s ease;
+  }
+}
+
+.open .chev {
+  transform: rotate(90deg);
+}
+
+.source-body {
+  padding: 0 10px 10px 40px;
+
+  blockquote {
+    margin: 0 0 6px;
+    padding-left: 10px;
+    border-left: 3px solid var(--accent);
+    font-size: 0.86rem;
+    color: var(--ink);
+  }
+
+  .origin {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+}
+
+.badge {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--ink-soft);
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.provider {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+
+  p {
+    margin: 0;
+  }
+
+  .name {
+    font-weight: 700;
+  }
+
+  .meta {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+
+  .facts {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 0.85rem;
+  }
+}
+
+.trace {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+
+  summary {
+    cursor: pointer;
+  }
+
+  ol {
+    display: grid;
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 170px 1fr 52px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bar {
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--accent) var(--w), var(--line) var(--w));
+  }
+
+  .ms {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "b1": {
+    "stage": "b1",
+    "chosen": "section",
+    "simplest": "section",
+    "rule": "best by ndcg_at_5 replaces 'section' only if the paired 95 % CI of the difference excludes 0",
+    "runs": {
+      "section": "20261114-200827_dev_r2-b1-section_6ef5fa66",
+      "fixed256": "20261114-200915_dev_r2-b1-fixed256_d7a22b7c",
+      "fixed512": "20261114-201002_dev_r2-b1-fixed512_b3fda628",
+      "recursive300": "20261115-004457_dev_r2-b1-recursive300_3fb2a981",
+      "parent_child128": "20261115-004520_dev_r2-b1-parent_child128_6aeb4fd9"
+    },
+    "config": {
+      "chunking": "section",
+      "chunk_size": 500,
+      "chunk_overlap": 50,
+      "embedding": "bge-m3",
+      "shape": "dense",
+      "lexical": "none",
+      "rrf_k": 60,
+      "dense_weight": 0.5,
+      "rerank": "none",
+      "filters": "filters",
+      "candidate_k": 20
+    },
+    "comparisons": {
+      "fixed256": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.9054487082853431,
+        "diff": 0.039895502130030236,
+        "low": -0.009368991543671545,
+        "high": 0.08886908117806525,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      },
+      "fixed512": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.8689389661737422,
+        "diff": 0.0033857600184293846,
+        "low": -0.07643523748411192,
+        "high": 0.07938332702452736,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      },
+      "recursive300": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.9182047735227677,
+        "diff": 0.05265156736745491,
+        "low": -0.005371578994629155,
+        "high": 0.11433095603612675,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      },
+      "parent_child128": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.8562149784425361,
+        "diff": -0.009338227712776703,
+        "low": -0.03916705205545406,
+        "high": 0.019475158413451366,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      }
+    }
+  },
+  "b2": {
+    "stage": "b2",
+    "chosen": "bge-m3",
+    "simplest": "bge-m3",
+    "rule": "best by ndcg_at_5 replaces 'bge-m3' only if the paired 95 % CI of the difference excludes 0",
+    "runs": {
+      "bge-m3": "20261115-004553_dev_r2-b2-bge-m3_6ef5fa66",
+      "e5-base": "20261115-004857_dev_r2-b2-e5-base_9b7d3cbf",
+      "e5-large": "20261115-005128_dev_r2-b2-e5-large_27505d6e",
+      "minilm": "20261115-005217_dev_r2-b2-minilm_ffc40cbe"
+    },
+    "config": {
+      "chunking": "section",
+      "chunk_size": 500,
+      "chunk_overlap": 50,
+      "embedding": "bge-m3",
+      "shape": "dense",
+      "lexical": "none",
+      "rrf_k": 60,
+      "dense_weight": 0.5,
+      "rerank": "none",
+      "filters": "filters",
+      "candidate_k": 20
+    },
+    "comparisons": {
+      "e5-base": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.8597929899265154,
+        "diff": -0.00576021622879741,
+        "low": -0.05761548149195509,
+        "high": 0.049367091452006504,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      },
+      "e5-large": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.8903694198790946,
+        "diff": 0.024816213723781733,
+        "low": -0.034786352206532103,
+        "high": 0.08662341508516998,
+        "n": 66,
+        "p_value": null,
+        "significant": false
+      },
+      "minilm": {
+        "name": "ndcg_at_5",
+        "label": "nDCG@5",
+        "kind": "score",
+        "a": 0.8655532061553128,
+        "b": 0.5033728890502029,
+        "diff": -0.3621803171051099,
+        "low": -0.44992613981659996,
+        "high": -0.26848894600994766,
+        "n": 66,
+        "p_value": null,
+        "significant": true
+      }
+    }
+  }
+}

@@ -1,0 +1,153 @@
+:host {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.hotspot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin: -11px 0 0 -11px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: opacity 0.25s ease;
+  will-change: transform;
+
+  &.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:disabled {
+    cursor: progress;
+  }
+
+  .dot {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--surface);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      animation: ping 2.2s ease-out infinite;
+    }
+  }
+
+  .tip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  &:hover .tip,
+  &:focus-visible .tip {
+    opacity: 1;
+    transform: none;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    .dot {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+  }
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.no-webgl {
+  background: radial-gradient(circle at 50% 45%, var(--accent-soft), transparent 60%);
+
+  .hotspot {
+    position: static;
+    margin: 8px;
+    transform: none !important;
+
+    .tip {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@keyframes ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot .dot::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .hint {
+    display: none;
+  }
+}

@@ -64,3 +64,22 @@ def test_ask_with_invalid_image_is_rejected() -> None:
         app.dependency_overrides.clear()
     assert response.status_code == 422
     assert "format" in response.json()["detail"]
+
+
+def test_meta_lists_cities_examples_and_symbols(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("caremind.api.main.list_cities", lambda url: ["Lyon", "Paris"])
+    body = TestClient(app).get("/meta").json()
+    assert body["cities"] == ["Lyon", "Paris"]
+    assert body["examples"][0]["question"]
+    assert {s["code"] for s in body["symbols"]} >= {"wash_30", "bleach_no"}
+    assert isinstance(body["vision_enabled"], bool)
+
+
+def test_meta_without_database_has_no_cities(monkeypatch: pytest.MonkeyPatch) -> None:
+    import psycopg
+
+    def down(url: str) -> list[str]:
+        raise psycopg.OperationalError("down")
+
+    monkeypatch.setattr("caremind.api.main.list_cities", down)
+    assert TestClient(app).get("/meta").json()["cities"] == []

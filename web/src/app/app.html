@@ -1,0 +1,78 @@
+@let t = i18n.t();
+
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="28" height="28">
+        <path
+          d="M11 4 4 8l3 6 3-1.5V28h12V12.5l3 1.5 3-6-7-4c-.8 2-2.7 3.5-5 3.5S11.8 6 11 4z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+    <div>
+      <h1>CareMind</h1>
+      <p>{{ t.tagline }}</p>
+    </div>
+  </div>
+  <div class="tools">
+    <button type="button" class="ghost" (click)="store.reset()" [disabled]="store.empty() || store.busy()">
+      {{ t.newChat }}
+    </button>
+    <button
+      type="button"
+      class="switch"
+      role="switch"
+      [attr.aria-checked]="expert()"
+      [attr.aria-label]="t.expert"
+      (click)="toggleExpert()"
+    >
+      <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      <span class="switch-label">{{ t.expert }}</span>
+    </button>
+    <div class="lang" role="group" aria-label="Language">
+      @for (l of langs; track l) {
+        <button type="button" [attr.aria-pressed]="i18n.lang() === l" (click)="i18n.set(l)">
+          {{ l.toUpperCase() }}
+        </button>
+      }
+    </div>
+  </div>
+</header>
+
+@if (offline()) {
+  <div class="banner" role="alert">
+    {{ t.errors.offline }}
+    <button type="button" (click)="retry()">↻</button>
+  </div>
+}
+
+<main class="layout">
+  <section class="stage" [attr.aria-label]="t.material">
+    <app-garment-viewer [material]="material()" [busy]="store.busy()" (zone)="onZone($event)" />
+
+    <div class="materials">
+      <p class="label">{{ t.material }}</p>
+      <div class="swatches" role="radiogroup" [attr.aria-label]="t.material">
+        @for (m of materials; track m.id) {
+          <button
+            type="button"
+            role="radio"
+            class="swatch"
+            [attr.aria-checked]="material().id === m.id"
+            [style.--c]="m.color"
+            (click)="material.set(m)"
+          >
+            <span class="dot" aria-hidden="true"></span>
+            {{ m.label[i18n.lang()] }}
+          </button>
+        }
+      </div>
+      <button type="button" class="cta" [disabled]="store.busy()" (click)="askCare()">
+        {{ t.careFor }}
+      </button>
+    </div>
+  </section>
+
+  <app-chat-panel class="chat" [expert]="expert()" />
+</main>
