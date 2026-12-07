@@ -24,7 +24,7 @@ from caremind.bench.runner import (
 )
 from caremind.bench.stages import STAGES, build_stage
 from caremind.config import get_settings
-from caremind.evaluation.dataset import load_frozen
+from caremind.evaluation.dataset import DATASETS, load_frozen
 from caremind.ingestion.run import load_documents
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +37,7 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--stage", choices=STAGES, required=True)
+    parser.add_argument("--dataset", choices=DATASETS, default="dev")
     parser.add_argument("--to", choices=STAGES, help="run every stage up to this one")
     parser.add_argument("--only", nargs="*", help="run only these variants of the stage")
     args = parser.parse_args()
@@ -46,10 +47,13 @@ def main() -> None:
         print(msg, flush=True)
 
     settings = get_settings()
-    questions, digest = load_frozen(ROOT / "eval" / "datasets", "dev")
-    docs = load_documents(settings.data_dir)
+    questions, digest = load_frozen(ROOT / "eval" / "datasets", args.dataset)
+    docs = load_documents(settings.data_dir, settings.kb_corpus)
+    # Decisions and reports of a v2 (real corpus) benchmark are kept apart from v1.
+    bench_dir = BENCH_DIR if args.dataset == "dev" else BENCH_DIR / args.dataset
+    bench_dir.mkdir(parents=True, exist_ok=True)
     resources = Resources(settings, RUNS_DIR / "cache")
-    decisions_path = BENCH_DIR / "decisions.json"
+    decisions_path = bench_dir / "decisions.json"
     first, last = STAGES.index(args.stage), STAGES.index(args.to or args.stage)
 
     for stage_name in STAGES[first : last + 1]:
@@ -69,6 +73,7 @@ def main() -> None:
                 RUNS_DIR,
                 ROOT,
                 say,
+                args.dataset,
             )
             for name in names
         }
@@ -77,12 +82,12 @@ def main() -> None:
             continue
         if stage_name == "b6":
             detection = detection_markdown(material_detection(questions, docs))
-            (BENCH_DIR / "b6_material_detection.md").write_text(detection, encoding="utf-8")
+            (bench_dir / "b6_material_detection.md").write_text(detection, encoding="utf-8")
         decision = decide(stage, runs, RUNS_DIR, settings.top_k)
         decisions[stage_name] = decision
         write_decisions(decisions_path, decisions)
         report = stage_markdown(stage, decision, RUNS_DIR)
-        (BENCH_DIR / f"{stage_name}.md").write_text(report, encoding="utf-8")
+        (bench_dir / f"{stage_name}.md").write_text(report, encoding="utf-8")
         say(report)
 
 

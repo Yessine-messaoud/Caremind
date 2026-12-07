@@ -106,6 +106,7 @@ def run_variant(
     runs_dir: Path,
     repo: Path,
     say: Progress,
+    dataset: str = "dev",
 ) -> str:
     settings = resources.settings
     chunks = build_chunks(docs, config.chunking, config.chunk_size, config.chunk_overlap)
@@ -126,7 +127,7 @@ def run_variant(
     cfg = {**public_config(settings), "bench": config.model_dump()}
     cfg_hash = config_hash(cfg)
     created = datetime.now(UTC)
-    run_id = make_run_id(created, "dev", variant, cfg_hash)
+    run_id = make_run_id(created, dataset, variant, cfg_hash)
     models: dict[str, dict[str, str | None]] = {
         "embedding": {
             "name": config.embedding,
@@ -148,7 +149,7 @@ def run_variant(
     manifest = RunManifest(
         run_id=run_id,
         created_at=created.isoformat(timespec="seconds"),
-        dataset="dev",
+        dataset=dataset,
         dataset_sha256=dataset_sha256,
         n_questions=len(questions),
         mode="retrieval",

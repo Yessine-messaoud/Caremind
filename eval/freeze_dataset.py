@@ -3,6 +3,8 @@
     uv run python eval/freeze_dataset.py dev
     uv run python eval/freeze_dataset.py test    # after review of test.draft.jsonl,
                                                  # renamed to test.jsonl
+    uv run python eval/freeze_dataset.py dev_v2  # real corpus: after review of
+                                                 # dev.v2.draft.jsonl, renamed to dev_v2.jsonl
 
 Once frozen, a dataset must not be edited: eval/run_eval.py refuses to run on it.
 """

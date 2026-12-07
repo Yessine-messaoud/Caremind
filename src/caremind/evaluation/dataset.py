@@ -18,8 +18,9 @@ from caremind.agent.models import Route, ServiceType
 from caremind.text import Language
 
 Category = Literal["care", "label", "damage", "unanswerable", "off_topic"]
-DatasetName = Literal["dev", "test"]
-DATASETS: tuple[DatasetName, ...] = ("dev", "test")
+# v2: the sets re-annotated on the real corpus (KB_CORPUS=real), see eval/build_eval_v2.py.
+DatasetName = Literal["dev", "test", "dev_v2", "test_v2"]
+DATASETS: tuple[DatasetName, ...] = ("dev", "test", "dev_v2", "test_v2")
 
 
 class SourceRef(BaseModel):
