@@ -3,7 +3,7 @@
 **Agentic RAG assistant for garment care and repair**, built to extend the life of clothes.
 Ask *"How do I wash my merino sweater?"* or *"My leather jacket is cracked, what can I do?"*:
 CareMind answers **only from indexed sources**, **cites them**, says so when it does not know,
-and points you to a (fictional) local provider when a repair is needed.
+and points you to a real local provider (OpenStreetMap) when a repair is needed.
 
 Runs **100 % on free models**: a local LLM through Ollama (`qwen2.5:7b` on a 6 GB laptop GPU),
 local `bge-m3` embeddings, a local `qwen2.5vl:3b` vision model for care label photos,
@@ -65,14 +65,31 @@ flowchart LR
 
 ## Knowledge base
 
-- **13 material sheets** (wool, merino, cashmere, silk, cotton, linen, denim, leather, suede,
-  polyester, viscose, nylon, elastane) with fixed sections: characteristics, washing, drying,
-  ironing, storage, common mistakes, common repairs.
-- **34 care-label symbols** (ISO 3758 families) with maximum temperatures and prohibitions.
-- **25 clearly fictional providers** (dry cleaning, alterations, cobbler, repair) in 7 French
-  cities.
+Two corpora, selected with `KB_CORPUS` (see [`docs/DATA_AUDIT.md`](docs/DATA_AUDIT.md)):
+
+- **Real sources (`KB_CORPUS=real`, the target)** — 102 documents (26 in French), about
+  68,000 words, 567 chunks: care guides from fibre bodies and brands (Woolmark, C&A, Ariel,
+  Levi's, Vince…), 51 stain-removal sheets from US university extension services, care
+  labelling rules (FTC, GINETEX) and French Wikipedia for fibre properties. The 64 sources,
+  their publisher, licence and robots.txt decision are listed in
+  [`data/sources/registry.toml`](data/sources/registry.toml); `scripts/collect_sources.py`
+  rebuilds the corpus. Third-party texts are indexed locally and cited by URL, never
+  republished: only the registry and the collection manifest are versioned.
+- **Written sheets (`KB_CORPUS=synthetic`, the original prototype)** — 13 material sheets
+  written for the project. The results below were measured on them.
+- **34 care-label symbols** (ISO 3758 families), in both corpora.
+- **Providers** (`PROVIDERS_SOURCE`): 1,047 real dry cleaners, tailors and cobblers in 7
+  French cities from OpenStreetMap (`osm`, © OpenStreetMap contributors, ODbL), or the
+  25 fictional demo providers (`fictional`). Prices and lead times are not in OpenStreetMap:
+  they are shown as "not listed", never invented.
 
 ## Results
+
+> These results were measured on the **written sheets** (`KB_CORPUS=synthetic`). The evaluation
+> sets re-annotated on the real corpus are ready for review
+> ([`dev.v2.draft.jsonl`](eval/datasets/dev.v2.draft.jsonl), 86 questions;
+> [`test.v2.draft.jsonl`](eval/datasets/test.v2.draft.jsonl), 40 new questions); the
+> benchmarks will be rerun on them.
 
 Evaluation set: [`eval/datasets/dev.jsonl`](eval/datasets/dev.jsonl), **80 hand-labelled questions**
 (39 care, 10 care labels, 17 damage/repair, 7 in-domain but unanswerable, 7 off-topic;
@@ -166,8 +183,10 @@ cp .env.example .env                 # optional: GROQ_API_KEY for the evaluation
 docker compose up -d                 # PostgreSQL 16 + pgvector
 ollama pull qwen2.5:7b && ollama pull bge-m3 && ollama pull qwen2.5vl:3b
 uv sync --extra dev --extra demo     # add --extra rerank for the cross-encoder variants
+uv run --with trafilatura --with pypdf python scripts/collect_sources.py  # real corpus
+uv run python scripts/collect_providers_osm.py                             # real providers
 uv run python -m caremind.db.init
-uv run python -m caremind.ingestion.run     # chunk, embed, index, load providers
+KB_CORPUS=real PROVIDERS_SOURCE=osm uv run python -m caremind.ingestion.run  # index + providers
 uv run uvicorn caremind.api.main:app --reload
 uv run streamlit run app/streamlit_app.py  # demo UI (in-process agent)
 ```
@@ -212,8 +231,9 @@ uv run python eval/make_label_images.py && uv run python eval/run_label_eval.py
 
 - The evaluation set was also used to choose the default variant and prompt: numbers are
   optimistic compared with a held-out set.
-- The knowledge base is small and hand-written (13 sheets); brand care guides are not
-  collected yet.
+- The real corpus is mostly in English (three quarters of the documents) while most questions are in
+  French, and it barely covers repairs: 15 dev questions answerable on the written sheets
+  have no answer in it (swimwear, down jackets, split seams…).
 - The judge (gpt-oss-120b) is itself an LLM; its verdicts are not human-validated.
 - Latency is that of a laptop (RTX 3050 6 GB, CPU embeddings).
 - Label reading is measured on synthetic images only; real photos (folds, glare, worn
@@ -225,13 +245,15 @@ uv run python eval/make_label_images.py && uv run python eval/run_label_eval.py
   crops; a set of real label photos.
 - A multilingual reranker (`bge-reranker-v2-m3`) on GPU; BM25 with real IDF (e.g. ParadeDB)
   to retest hybrid search.
-- Public brand care guides, collected within robots.txt and terms of use.
+- Freeze the v2 evaluation sets and rerun the benchmarks on the real corpus.
+- Repair guides (seams, zippers, down jackets) and more French sources.
 
 ## Résumé (FR)
 
 CareMind est un assistant RAG agentique pour l'entretien et la réparation des vêtements. Il
-répond uniquement à partir de sources indexées (13 fiches matières, symboles d'étiquettes),
-cite ses sources, refuse proprement hors périmètre et oriente vers des prestataires fictifs.
+répond uniquement à partir de sources indexées (102 documents réels : guides d'entretien,
+fiches de taches universitaires, règles d'étiquetage), cite ses sources, refuse proprement hors
+périmètre et oriente vers de vrais prestataires issus d'OpenStreetMap.
 Une photo d'étiquette est lue par un modèle de vision local : la composition (fiable) sert de
 filtre et de source citée ; les symboles, encore mal lus par un modèle 3B, sont écartés des
 réponses.
@@ -239,3 +261,11 @@ Tout tourne sur des modèles gratuits (Ollama en local). L'évaluation sur 80 qu
 montre que la recherche dense avec filtres de métadonnées est la meilleure configuration sur ce
 corpus : la recherche lexicale et le reranker `bge-reranker-base` (anglais/chinois) dégradent
 les résultats.
+
+## Licence and data
+
+Code: [MIT](LICENSE). Data keeps its own licence: OpenStreetMap providers © OpenStreetMap
+contributors (ODbL 1.0); Wikipedia excerpts CC BY-SA 4.0; FTC pages in the public domain;
+every other source is © its publisher, used for local indexing with attribution and not
+redistributed (see `data/sources/registry.toml`).
+
